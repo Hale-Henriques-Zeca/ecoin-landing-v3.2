@@ -58,6 +58,8 @@ export function RankingRowCard({
 }: RankingRowCardProps) {
   const bscScanUrl = getBscScanAddressUrl(entry.address, entry.lastTxHash);
 
+  const isStablePool = entry.poolType === "STABLE";
+
   // Valor principal destacado à direita conforme o modo
   const primaryMetric = (() => {
     if (mainTab === "ecnTrader" && traderMode === "topMargin") {
@@ -72,6 +74,17 @@ export function RankingRowCard({
       };
     }
     if (mainTab === "ecnTrader" && traderMode === "liveProfit") {
+      if (isStablePool) {
+        return {
+          prefix: "+$",
+          value: entry.liveProfit.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 4,
+          }),
+          symbol: "USDT + E-USD",
+          colorClass: "text-emerald-400",
+        };
+      }
       return {
         prefix: "+",
         value: entry.liveProfit.toLocaleString("en-US", {
@@ -93,6 +106,29 @@ export function RankingRowCard({
         colorClass: "text-[#F9D13E]",
       };
     }
+    if (mainTab === "ecGas") {
+      const cap = entry.gasCapacity ?? entry.stakedECoin;
+      return {
+        prefix: "",
+        value: cap.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        symbol: "ecGas",
+        colorClass: "text-emerald-400",
+      };
+    }
+    if (isStablePool) {
+      return {
+        prefix: "+$",
+        value: entry.periodGain.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        symbol: "USDT + E-USD",
+        colorClass: "text-white",
+      };
+    }
     return {
       prefix: "+",
       value: entry.periodGain.toLocaleString("en-US", {
@@ -112,6 +148,12 @@ export function RankingRowCard({
       : referralMode === "level3"
       ? "Nível 3 · Rede"
       : "3 Níveis (L1–L3)";
+
+  const nonZeroRefTokens = entry.tokenBreakdown
+    ? (Object.entries(entry.tokenBreakdown) as [string, number][]).filter(
+        ([, val]) => val > 0.0001
+      )
+    : [];
 
   return (
     <div
@@ -179,8 +221,14 @@ export function RankingRowCard({
                 {entry.vipTier}
               </span>
 
-              <span className="text-white/60 whitespace-nowrap">
-                Capacidade Ativa
+              <span className="text-white/65 whitespace-nowrap">
+                Restante:{" "}
+                <strong className="text-emerald-300">
+                  {(entry.gasRemaining ?? 0).toLocaleString("en-US", {
+                    maximumFractionDigits: 2,
+                  })}
+                </strong>{" "}
+                ({entry.poolSharePercent.toFixed(1)}%)
               </span>
             </div>
           ) : (
@@ -192,7 +240,9 @@ export function RankingRowCard({
                     : "bg-[#ff007f]/20 text-pink-300 border border-[#ff007f]/30"
                 }`}
               >
-                {entry.poolType === "ECOIN" ? "eCoin Pool" : "Stable Pool"}
+                {entry.poolType === "ECOIN"
+                  ? "eCoin Pool"
+                  : "Stable Pool · USDT + E-USD"}
               </span>
 
               <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black font-black">
@@ -217,7 +267,7 @@ export function RankingRowCard({
         </div>
       </div>
 
-      {/* DIREITA: VALOR + DETALHE SECUNDÁRIO + BOTÃO DIRETO BSCSCAN */}
+      {/* DIREITA: VALOR + DETALHE SECUNDÁRIO (USDT + E-USD) + BOTÃO DIRETO BSCSCAN */}
       <div className="flex flex-col items-end gap-1.5 shrink-0">
         <div
           className={`font-mono font-black text-xs sm:text-base tabular-nums whitespace-nowrap ${primaryMetric.colorClass}`}
@@ -229,17 +279,44 @@ export function RankingRowCard({
           </span>
         </div>
 
-        {/* Sub-detalhe no modo Top Margin */}
-        {mainTab === "ecnTrader" && traderMode === "topMargin" && (
-          <div className="text-[10px] font-mono text-emerald-400/90 flex items-center gap-1 whitespace-nowrap">
-            <Flame size={11} />
-            <span>
-              Live: +{entry.liveProfit.toFixed(2)} {entry.rewardSymbol}
-            </span>
+        {/* Detalhe duplo USDT + E-USD para Stable Pool em todos os modos de ecnTrader */}
+        {mainTab === "ecnTrader" && isStablePool && (
+          <div className="flex flex-wrap items-center justify-end gap-1.5 text-[10px] font-mono whitespace-nowrap">
+            {traderMode === "topGainers" ? (
+              <>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  +{(entry.periodUSDT ?? 0).toFixed(4)} USDT
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-300 border border-pink-500/30">
+                  +{(entry.periodEUSD ?? 0).toFixed(4)} E-USD
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 inline-flex items-center gap-0.5">
+                  <Flame size={10} />+{(entry.liveUSDT ?? 0).toFixed(4)} USDT
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-300 border border-pink-500/30">
+                  +{(entry.liveEUSD ?? 0).toFixed(4)} E-USD
+                </span>
+              </>
+            )}
           </div>
         )}
 
-        {/* Sub-detalhe por nível na aba Referências (visão Geral L1–L3) */}
+        {/* Sub-detalhe no modo Top Margin para Pool eCoin */}
+        {mainTab === "ecnTrader" &&
+          traderMode === "topMargin" &&
+          !isStablePool && (
+            <div className="text-[10px] font-mono text-emerald-400/90 flex items-center gap-1 whitespace-nowrap">
+              <Flame size={11} />
+              <span>
+                Live: +{entry.liveProfit.toFixed(2)} {entry.rewardSymbol}
+              </span>
+            </div>
+          )}
+
+        {/* Sub-detalhe por nível na aba Referências */}
         {mainTab === "referrals" && referralMode === "all" && (
           <div className="text-[10px] font-mono text-white/60 whitespace-nowrap">
             L1: +{(entry.l1Gain ?? 0).toFixed(2)} · L2: +
@@ -247,6 +324,44 @@ export function RankingRowCard({
             {(entry.l3Gain ?? 0).toFixed(2)}
           </div>
         )}
+
+        {/* Sub-detalhe multi-ativo na aba Referências (USDT / E-USD / eCoin / BNB) */}
+        {mainTab === "referrals" && nonZeroRefTokens.length > 1 && (
+          <div className="flex flex-wrap justify-end gap-1 text-[9px] font-mono text-white/70">
+            {nonZeroRefTokens.map(([sym, val]) => (
+              <span
+                key={sym}
+                className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10"
+              >
+                +{val.toFixed(2)} {sym}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Sub-detalhe de compras na aba ecGas (USDT / E-USD / eCoin) */}
+        {mainTab === "ecGas" &&
+          ((entry.gasSpentUSDT ?? 0) > 0 ||
+            (entry.gasSpentEUSD ?? 0) > 0 ||
+            (entry.gasSpentECoin ?? 0) > 0) && (
+            <div className="flex flex-wrap justify-end gap-1 text-[9px] font-mono text-white/70">
+              {(entry.gasSpentUSDT ?? 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                  {(entry.gasSpentUSDT ?? 0).toFixed(2)} USDT
+                </span>
+              )}
+              {(entry.gasSpentEUSD ?? 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-300">
+                  {(entry.gasSpentEUSD ?? 0).toFixed(2)} E-USD
+                </span>
+              )}
+              {(entry.gasSpentECoin ?? 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-[#F9D13E]">
+                  {(entry.gasSpentECoin ?? 0).toFixed(2)} eCoin
+                </span>
+              )}
+            </div>
+          )}
 
         <a
           href={bscScanUrl}

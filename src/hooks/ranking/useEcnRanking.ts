@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { usePublicClient } from "wagmi";
 import { bsc } from "wagmi/chains";
-import { formatUnits } from "viem";
+import { formatUnits, getAddress } from "viem";
 import { CONTRACTS } from "@/lib/contracts/contracts";
 import {
   MainRankingTab,
@@ -12,6 +12,7 @@ import {
   PoolFilter,
   TimeWindowKey,
   RankingEntry,
+  RewardAssetSymbol,
   TIME_WINDOWS,
   shortenWallet,
   computeVipTier,
@@ -64,6 +65,20 @@ const enumerableStakingAbi = [
       { name: "maxCapacity", type: "uint256" },
       { name: "willAccumulate", type: "bool" },
     ],
+  },
+  {
+    name: "gasCapacity",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "gasConsumed",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ type: "uint256" }],
   },
   {
     name: "getUserClaims",
@@ -128,6 +143,20 @@ const enumerableECoinStakingAbi = [
       { name: "maxCapacity", type: "uint256" },
       { name: "willAccumulate", type: "bool" },
     ],
+  },
+  {
+    name: "gasCapacity",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "gasConsumed",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ type: "uint256" }],
   },
   {
     name: "getUserClaims",
@@ -239,15 +268,17 @@ const enumerableGasSaleAbi = [
   },
 ] as const;
 
-function resolveReferralRewardSymbol(
-  tokenAddress: string
-): "eCoin" | "USDT" | "E-USD" | "BNB" {
+function resolveTokenSymbol(tokenAddress: string): RewardAssetSymbol {
   const normalized = tokenAddress.toLowerCase();
   if (normalized === ZERO_ADDRESS) return "BNB";
 
   const registry = CONTRACTS as Record<string, string | undefined>;
   const ecoinAddr = (registry.ECOIN ?? registry.E_COIN)?.toLowerCase();
-  const eusdAddr = (registry.EUSD ?? registry.E_USD ?? registry.EDOLLAR)?.toLowerCase();
+  const eusdAddr = (
+    registry.EUSD ??
+    registry.E_USD ??
+    registry.EDOLLAR
+  )?.toLowerCase();
 
   if (ecoinAddr && normalized === ecoinAddr) return "eCoin";
   if (eusdAddr && normalized === eusdAddr) return "E-USD";
@@ -269,14 +300,23 @@ export function useEcnRanking(params: {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const fetchOnChainRanking = useCallback(async () => {
+    // A aba Live Claims usa seu próprio hook useLiveClaims
+    if (mainTab === "liveClaims") {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const stableStakingAddr = CONTRACTS.MINING_STAKING as `0x${string}`;
+      const registry = CONTRACTS as Record<string, string | undefined>;
+      const stableStakingAddr = registry.MINING_STAKING as `0x${string}`;
       const ecoinStakingAddr =
-        CONTRACTS.eCoin_Mining_Staking_eCoin as `0x${string}`;
-      const referralAddr = CONTRACTS.UNIFIED_REFERRAL as `0x${string}`;
-      const gasStableAddr = CONTRACTS.ECGAS_SALE as `0x${string}`;
-      const gasECoinAddr = CONTRACTS.ECGAS_SALE_ECOIN as `0x${string}` | undefined;
+        registry.eCoin_Mining_Staking_eCoin as `0x${string}`;
+      const referralAddr = (registry.UNIFIED_REFERRAL ??
+        registry.REFERRAL) as `0x${string}`;
+      const gasStableAddr = registry.ECGAS_SALE as `0x${string}` | undefined;
+      const gasECoinAddr = (registry.ecGas_Sale_eCoin ??
+        registry.ECGAS_SALE_ECOIN) as `0x${string}` | undefined;
 
       if (!publicClient) {
         setEntries([]);
@@ -289,7 +329,7 @@ export function useEcnRanking(params: {
         Math.floor(Date.now() / 1000) - windowObj.days * 86_400
       );
 
-      /* ================= ABA 4: REFERÊNCIAS (3 NÍVEIS: L1, L2, L3) ================= */
+      /* ================= ABA 2: REFERÊNCIAS (3 NÍVEIS: L1, L2, L3) ================= */
       if (mainTab === "referrals" && referralAddr) {
         const referrers = (await publicClient
           .readContract({
@@ -342,14 +382,13 @@ export function useEcnRanking(params: {
           let l2Gain = 0;
           let l3Gain = 0;
 
-          const symbolVolume: Record<"eCoin" | "USDT" | "E-USD" | "BNB", number> = {
+          const symbolVolume: Record<RewardAssetSymbol, number> = {
             USDT: 0,
             "E-USD": 0,
             eCoin: 0,
             BNB: 0,
           };
 
-          // Leitura em ordem reversa: para assim que sair da janela temporal
           for (const r of rewards) {
             if (r.timestamp < cutoffSec) break;
             const amt = Number(formatUnits(r.amount, 18));
@@ -365,7 +404,7 @@ export function useEcnRanking(params: {
               (referralMode === "level3" && r.level === 3);
 
             if (matchesActiveLevel) {
-              const sym = resolveReferralRewardSymbol(r.token);
+              const sym = resolveTokenSymbol(r.token);
               symbolVolume[sym] += amt;
             }
           }
@@ -399,15 +438,11 @@ export function useEcnRanking(params: {
               ? l3Count
               : l1Count + l2Count + l3Count;
 
-          // Determina o símbolo predominante das comissões no filtro ativo
           const dominantSymbol = (
-            Object.entries(symbolVolume) as [
-              "eCoin" | "USDT" | "E-USD" | "BNB",
-              number,
-            ][]
+            Object.entries(symbolVolume) as [RewardAssetSymbol, number][]
           ).reduce(
             (best, current) => (current[1] > best[1] ? current : best),
-            ["USDT", 0] as ["eCoin" | "USDT" | "E-USD" | "BNB", number]
+            ["USDT", 0] as [RewardAssetSymbol, number]
           )[0];
 
           if (periodGain > 0 || periodLinks > 0) {
@@ -421,6 +456,7 @@ export function useEcnRanking(params: {
               rewardSymbol: dominantSymbol,
               poolType: dominantSymbol === "eCoin" ? "ECOIN" : "STABLE",
               vipTier: computeVipTier(periodGain * 10, "R-VIP"),
+              tokenBreakdown: symbolVolume,
               directReferralsCount: periodLinks,
               l1Count,
               l2Count,
@@ -442,131 +478,298 @@ export function useEcnRanking(params: {
         return;
       }
 
-      /* ================= ABA 5: ECGAS POWER & VIP ================= */
+      /* ================= ABA 3: ECGAS POWER & VIP ================= */
       if (mainTab === "ecGas") {
         const gasContracts = [gasStableAddr, gasECoinAddr].filter(
           (a): a is `0x${string}` => Boolean(a)
         );
 
-        const buyerArrays = await Promise.all(
-          gasContracts.map((addr) =>
-            publicClient
-              .readContract({
-                address: addr,
-                abi: enumerableGasSaleAbi,
-                functionName: "getBuyers",
-                args: [0n, 200n],
-              })
-              .catch(() => [] as `0x${string}`[])
-          )
-        );
-
-        const uniqueBuyers = Array.from(new Set(buyerArrays.flat()));
-        if (uniqueBuyers.length === 0) {
-          setEntries([]);
-          return;
-        }
-
-        const purchaseResults = await publicClient.multicall({
-          contracts: uniqueBuyers.flatMap((user) =>
-            gasContracts.map((addr) => ({
-              address: addr,
-              abi: enumerableGasSaleAbi,
-              functionName: "getUserGasPurchases" as const,
-              args: [user, 0n, PAGE_LIMIT] as const,
-            }))
+        // 1) Busca compradores indexados nos contratos ecGasSale + stakers com capacidade ativa nas duas pools
+        const [buyerArrays, stableStakers, ecoinStakers] = await Promise.all([
+          Promise.all(
+            gasContracts.map((addr) =>
+              publicClient
+                .readContract({
+                  address: addr,
+                  abi: enumerableGasSaleAbi,
+                  functionName: "getBuyers",
+                  args: [0n, 200n],
+                })
+                .catch(() => [] as `0x${string}`[])
+            )
           ),
-        });
-
-        const gasList: RankingEntry[] = [];
-        const stride = gasContracts.length;
-
-        uniqueBuyers.forEach((user, idx) => {
-          let totalGasPeriod = 0;
-          for (let c = 0; c < stride; c++) {
-            const items = (purchaseResults[idx * stride + c]?.result ??
-              []) as ReadonlyArray<{
-              token: string;
-              amount: bigint;
-              capacityAdded: bigint;
-              timestamp: bigint;
-            }>;
-            for (const p of items) {
-              if (p.timestamp < cutoffSec) break;
-              totalGasPeriod += Number(formatUnits(p.amount, 18));
-            }
-          }
-
-          if (totalGasPeriod > 0) {
-            gasList.push({
-              address: user,
-              displayName: shortenWallet(user),
-              stakedECoin: totalGasPeriod,
-              poolSharePercent: 0,
-              liveProfit: 0,
-              periodGain: totalGasPeriod,
-              rewardSymbol: "USDT",
-              poolType: "STABLE",
-              vipTier: computeVipTier(totalGasPeriod * 5, "ECN-VIP"),
-            });
-          }
-        });
-
-        gasList.sort((a, b) => b.periodGain - a.periodGain);
-        setEntries(gasList);
-        setLastUpdated(new Date());
-        return;
-      }
-
-      /* ================= ABAS 1, 2 E 3: ECNTRADER (STAKING POOLS) ================= */
-      const [stableStakers, ecoinStakers, totalStakedStableRaw, totalStakedECoinRaw] =
-        await Promise.all([
-          (poolFilter === "ALL" || poolFilter === "STABLE") && stableStakingAddr
-            ? (publicClient
-                .readContract({
-                  address: stableStakingAddr,
-                  abi: enumerableStakingAbi,
-                  functionName: "getStakers",
-                  args: [0n, 200n],
-                })
-                .catch(() => []) as Promise<`0x${string}`[]>)
-            : Promise.resolve([]),
-          (poolFilter === "ALL" || poolFilter === "ECOIN") && ecoinStakingAddr
-            ? (publicClient
-                .readContract({
-                  address: ecoinStakingAddr,
-                  abi: enumerableECoinStakingAbi,
-                  functionName: "getStakers",
-                  args: [0n, 200n],
-                })
-                .catch(() => []) as Promise<`0x${string}`[]>)
-            : Promise.resolve([]),
           stableStakingAddr
             ? (publicClient
                 .readContract({
                   address: stableStakingAddr,
                   abi: enumerableStakingAbi,
-                  functionName: "totalStaked",
+                  functionName: "getStakers",
+                  args: [0n, 200n],
                 })
-                .catch(() => 0n) as Promise<bigint>)
-            : Promise.resolve(0n),
+                .catch(() => []) as Promise<`0x${string}`[]>)
+            : Promise.resolve([]),
           ecoinStakingAddr
             ? (publicClient
                 .readContract({
                   address: ecoinStakingAddr,
                   abi: enumerableECoinStakingAbi,
-                  functionName: "totalStaked",
+                  functionName: "getStakers",
+                  args: [0n, 200n],
                 })
-                .catch(() => 0n) as Promise<bigint>)
-            : Promise.resolve(0n),
+                .catch(() => []) as Promise<`0x${string}`[]>)
+            : Promise.resolve([]),
         ]);
+
+        const addressMap = new Map<string, `0x${string}`>();
+        for (const raw of [
+          ...buyerArrays.flat(),
+          ...stableStakers,
+          ...ecoinStakers,
+        ]) {
+          try {
+            const norm = getAddress(raw);
+            if (norm !== ZERO_ADDRESS) {
+              addressMap.set(norm.toLowerCase(), norm);
+            }
+          } catch {
+            // ignora endereço inválido
+          }
+        }
+
+        const uniqueUsers = Array.from(addressMap.values());
+        if (uniqueUsers.length === 0) {
+          setEntries([]);
+          return;
+        }
+
+        // 2) Consulta compras diretas nos contratos ecGasSale (se houver)
+        const purchaseMap = new Map<
+          string,
+          {
+            totalPeriodAmount: number;
+            totalCapacityAdded: number;
+            spentUSDT: number;
+            spentEUSD: number;
+            spentECoin: number;
+          }
+        >();
+
+        if (gasContracts.length > 0) {
+          const purchaseResults = await publicClient.multicall({
+            contracts: uniqueUsers.flatMap((user) =>
+              gasContracts.map((addr) => ({
+                address: addr,
+                abi: enumerableGasSaleAbi,
+                functionName: "getUserGasPurchases" as const,
+                args: [user, 0n, PAGE_LIMIT] as const,
+              }))
+            ),
+          });
+
+          const stride = gasContracts.length;
+          uniqueUsers.forEach((user, idx) => {
+            let totalPeriodAmount = 0;
+            let totalCapacityAdded = 0;
+            let spentUSDT = 0;
+            let spentEUSD = 0;
+            let spentECoin = 0;
+
+            for (let c = 0; c < stride; c++) {
+              const items = (purchaseResults[idx * stride + c]?.result ??
+                []) as ReadonlyArray<{
+                token: string;
+                amount: bigint;
+                capacityAdded: bigint;
+                timestamp: bigint;
+              }>;
+              for (const p of items) {
+                if (p.timestamp < cutoffSec) break;
+                const amt = Number(formatUnits(p.amount, 18));
+                const cap = Number(formatUnits(p.capacityAdded, 18));
+                totalPeriodAmount += amt;
+                totalCapacityAdded += cap;
+
+                const sym = resolveTokenSymbol(p.token);
+                if (sym === "USDT") spentUSDT += amt;
+                else if (sym === "E-USD") spentEUSD += amt;
+                else if (sym === "eCoin") spentECoin += amt;
+              }
+            }
+
+            purchaseMap.set(user.toLowerCase(), {
+              totalPeriodAmount,
+              totalCapacityAdded,
+              spentUSDT,
+              spentEUSD,
+              spentECoin,
+            });
+          });
+        }
+
+        // 3) Consulta gasCapacity e gasConsumed reais nas duas pools de Staking
+        const stakingGasContracts = [stableStakingAddr, ecoinStakingAddr].filter(
+          (a): a is `0x${string}` => Boolean(a)
+        );
+
+        const capacityMap = new Map<
+          string,
+          { capacity: number; consumed: number }
+        >();
+
+        if (stakingGasContracts.length > 0) {
+          const capResults = await publicClient.multicall({
+            contracts: uniqueUsers.flatMap((user) =>
+              stakingGasContracts.flatMap((addr) => [
+                {
+                  address: addr,
+                  abi: enumerableStakingAbi,
+                  functionName: "gasCapacity" as const,
+                  args: [user] as const,
+                },
+                {
+                  address: addr,
+                  abi: enumerableStakingAbi,
+                  functionName: "gasConsumed" as const,
+                  args: [user] as const,
+                },
+              ])
+            ),
+          });
+
+          const step = stakingGasContracts.length * 2;
+          uniqueUsers.forEach((user, idx) => {
+            let capacity = 0;
+            let consumed = 0;
+            for (let s = 0; s < stakingGasContracts.length; s++) {
+              const capRaw = capResults[idx * step + s * 2]?.result as
+                | bigint
+                | undefined;
+              const conRaw = capResults[idx * step + s * 2 + 1]?.result as
+                | bigint
+                | undefined;
+              if (capRaw) capacity += Number(formatUnits(capRaw, 18));
+              if (conRaw) consumed += Number(formatUnits(conRaw, 18));
+            }
+            capacityMap.set(user.toLowerCase(), { capacity, consumed });
+          });
+        }
+
+        const gasList: RankingEntry[] = [];
+
+        for (const user of uniqueUsers) {
+          const key = user.toLowerCase();
+          const pInfo = purchaseMap.get(key) ?? {
+            totalPeriodAmount: 0,
+            totalCapacityAdded: 0,
+            spentUSDT: 0,
+            spentEUSD: 0,
+            spentECoin: 0,
+          };
+          const cInfo = capacityMap.get(key) ?? { capacity: 0, consumed: 0 };
+
+          const effectiveCapacity = Math.max(
+            cInfo.capacity,
+            pInfo.totalCapacityAdded
+          );
+          const remaining = Math.max(0, effectiveCapacity - cInfo.consumed);
+
+          if (effectiveCapacity <= 0 && pInfo.totalPeriodAmount <= 0) continue;
+
+          const dominantGasSymbol: RewardAssetSymbol =
+            pInfo.spentECoin > pInfo.spentUSDT + pInfo.spentEUSD
+              ? "eCoin"
+              : pInfo.spentEUSD > pInfo.spentUSDT
+              ? "E-USD"
+              : "USDT";
+
+          gasList.push({
+            address: user,
+            displayName: shortenWallet(user),
+            stakedECoin: effectiveCapacity,
+            poolSharePercent:
+              effectiveCapacity > 0
+                ? (remaining / effectiveCapacity) * 100
+                : 0,
+            liveProfit: remaining,
+            periodGain:
+              pInfo.totalPeriodAmount > 0
+                ? pInfo.totalPeriodAmount
+                : effectiveCapacity,
+            rewardSymbol:
+              pInfo.totalPeriodAmount > 0 ? dominantGasSymbol : "eCoin",
+            poolType: dominantGasSymbol === "eCoin" ? "ECOIN" : "STABLE",
+            vipTier: computeVipTier(effectiveCapacity / 100, "ECN-VIP"),
+            gasCapacity: effectiveCapacity,
+            gasConsumed: cInfo.consumed,
+            gasRemaining: remaining,
+            gasSpentUSDT: pInfo.spentUSDT,
+            gasSpentEUSD: pInfo.spentEUSD,
+            gasSpentECoin: pInfo.spentECoin,
+          });
+        }
+
+        gasList.sort(
+          (a, b) =>
+            (b.gasCapacity ?? b.periodGain) - (a.gasCapacity ?? a.periodGain)
+        );
+        setEntries(gasList);
+        setLastUpdated(new Date());
+        return;
+      }
+
+      /* ================= ABA 1: ECNTRADER (STAKING POOLS: ECOIN + USDT + E-USD) ================= */
+      const [
+        stableStakers,
+        ecoinStakers,
+        totalStakedStableRaw,
+        totalStakedECoinRaw,
+      ] = await Promise.all([
+        (poolFilter === "ALL" || poolFilter === "STABLE") && stableStakingAddr
+          ? (publicClient
+              .readContract({
+                address: stableStakingAddr,
+                abi: enumerableStakingAbi,
+                functionName: "getStakers",
+                args: [0n, 200n],
+              })
+              .catch(() => []) as Promise<`0x${string}`[]>)
+          : Promise.resolve([]),
+        (poolFilter === "ALL" || poolFilter === "ECOIN") && ecoinStakingAddr
+          ? (publicClient
+              .readContract({
+                address: ecoinStakingAddr,
+                abi: enumerableECoinStakingAbi,
+                functionName: "getStakers",
+                args: [0n, 200n],
+              })
+              .catch(() => []) as Promise<`0x${string}`[]>)
+          : Promise.resolve([]),
+        stableStakingAddr
+          ? (publicClient
+              .readContract({
+                address: stableStakingAddr,
+                abi: enumerableStakingAbi,
+                functionName: "totalStaked",
+              })
+              .catch(() => 0n) as Promise<bigint>)
+          : Promise.resolve(0n),
+        ecoinStakingAddr
+          ? (publicClient
+              .readContract({
+                address: ecoinStakingAddr,
+                abi: enumerableECoinStakingAbi,
+                functionName: "totalStaked",
+              })
+              .catch(() => 0n) as Promise<bigint>)
+          : Promise.resolve(0n),
+      ]);
 
       const totalStakedStable = Number(formatUnits(totalStakedStableRaw, 18));
       const totalStakedECoin = Number(formatUnits(totalStakedECoinRaw, 18));
 
       const built: RankingEntry[] = [];
 
-      // Pool Stablecoins (USDT / E-USD)
+      // Pool Stablecoins (USDT + E-USD simultâneos)
       if (stableStakers.length > 0 && stableStakingAddr) {
         const stableRes = await publicClient.multicall({
           contracts: stableStakers.flatMap((user) => [
@@ -609,13 +812,16 @@ export function useEcnRanking(params: {
           const liveEUSD = pData ? Number(formatUnits(pData[1], 18)) : 0;
           const liveProfit = liveUSDT + liveEUSD;
 
-          let periodClaimed = 0;
+          let claimedUSDT = 0;
+          let claimedEUSD = 0;
           for (const c of claims) {
             if (c.timestamp < cutoffSec) break;
-            periodClaimed +=
-              Number(formatUnits(c.usdtAmount, 18)) +
-              Number(formatUnits(c.eusdAmount, 18));
+            claimedUSDT += Number(formatUnits(c.usdtAmount, 18));
+            claimedEUSD += Number(formatUnits(c.eusdAmount, 18));
           }
+
+          const periodUSDT = claimedUSDT + liveUSDT;
+          const periodEUSD = claimedEUSD + liveEUSD;
 
           built.push({
             address: user,
@@ -624,10 +830,14 @@ export function useEcnRanking(params: {
             poolSharePercent:
               totalStakedStable > 0 ? (staked / totalStakedStable) * 100 : 0,
             liveProfit,
-            periodGain: periodClaimed + liveProfit,
-            rewardSymbol: liveEUSD > liveUSDT ? "E-USD" : "USDT",
+            periodGain: periodUSDT + periodEUSD,
+            rewardSymbol: "USDT",
             poolType: "STABLE",
             vipTier: computeVipTier(staked, "ECN-VIP"),
+            liveUSDT,
+            liveEUSD,
+            periodUSDT,
+            periodEUSD,
           });
         });
       }
@@ -693,20 +903,16 @@ export function useEcnRanking(params: {
         });
       }
 
-      // Ordenação final dos 3 modos de ecnTrader
       let sorted = [...built];
       if (traderMode === "topMargin") {
-        // 1. Estático pelo principal em staking
         sorted = sorted
           .filter((i) => i.stakedECoin > 0)
           .sort((a, b) => b.stakedECoin - a.stakedECoin);
       } else if (traderMode === "liveProfit") {
-        // 2. Dinâmico — sai automaticamente assim que o utilizador saca o lucro
         sorted = sorted
           .filter((i) => i.liveProfit > 0.0001)
           .sort((a, b) => b.liveProfit - a.liveProfit);
       } else {
-        // 3. Top Gainers na janela selecionada (90d, 30d, 15d, 7d, 1d)
         sorted = sorted
           .filter((i) => i.periodGain > 0 || i.stakedECoin > 0)
           .sort((a, b) => b.periodGain - a.periodGain);

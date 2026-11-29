@@ -1,9 +1,11 @@
-export type MainRankingTab = "ecnTrader" | "referrals" | "ecGas";
+export type MainRankingTab = "ecnTrader" | "referrals" | "ecGas" | "liveClaims";
 
 export type TraderSubMode = "topMargin" | "liveProfit" | "topGainers";
 export type ReferralSubMode = "all" | "level1" | "level2" | "level3";
 export type PoolFilter = "ALL" | "ECOIN" | "STABLE";
 export type TimeWindowKey = "90d" | "30d" | "15d" | "7d" | "1d";
+
+export type RewardAssetSymbol = "eCoin" | "USDT" | "E-USD" | "BNB";
 
 export interface RankingEntry {
   address: `0x${string}`;
@@ -12,9 +14,27 @@ export interface RankingEntry {
   poolSharePercent: number; // % de participação no pool total
   liveProfit: number; // Lucro pendente ao vivo (zera ao sacar)
   periodGain: number; // Acumulado na janela (90d, 30d, 15d, 7d, 1d)
-  rewardSymbol: "eCoin" | "USDT" | "E-USD" | "BNB";
+  rewardSymbol: RewardAssetSymbol;
   poolType: "ECOIN" | "STABLE";
   vipTier: string; // Ex: ECN-VIP6 ou R-VIP5
+
+  // Breakdown detalhado Stable Pool (USDT + E-USD)
+  liveUSDT?: number;
+  liveEUSD?: number;
+  periodUSDT?: number;
+  periodEUSD?: number;
+
+  // Breakdown detalhado ecGas & VIP
+  gasCapacity?: number;
+  gasConsumed?: number;
+  gasRemaining?: number;
+  gasSpentUSDT?: number;
+  gasSpentEUSD?: number;
+  gasSpentECoin?: number;
+
+  // Breakdown multi-moeda para Referrals
+  tokenBreakdown?: Partial<Record<RewardAssetSymbol, number>>;
+
   directReferralsCount?: number; // Contagem de convidados no filtro/período ativo
   l1Count?: number; // Nível 1 (Direto) no período
   l2Count?: number; // Nível 2 (Indireto) no período

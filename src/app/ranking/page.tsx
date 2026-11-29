@@ -8,6 +8,7 @@ import {
   Users,
   Zap,
   Layers,
+  Activity,
 } from "lucide-react";
 import { EcnRankingBoard } from "@/components/ranking/EcnRankingBoard";
 import { CONTRACTS } from "@/lib/contracts/contracts";
@@ -38,6 +39,28 @@ export default function RankingPage() {
           },
         ]
       : []),
+    {
+      label: "EdenActivityRegistry",
+      address:
+        CONTRACTS.EDEN_ACTIVITY_REGISTRY ||
+        "0xE73EB50f5C63bdDf0cfB90Ea5b23733C35816CdA",
+    },
+    {
+      label: "Bot Profit Collector (eCoin)",
+      address: "0x4ef12ac59a97c4e53C065745676403daC3e0a7d9",
+    },
+    {
+      label: "Bot Profit Collector (Stable)",
+      address: "0xC27c1973b27f25b364dB7fB1950B07Dea22b5807",
+    },
+    {
+      label: "AirdropFeeCollector",
+      address: "0xeF48a38D293EBB7a5ADB997567dDc248f73B88a3",
+    },
+    {
+      label: "ReferralFeeCollector",
+      address: "0xbaBc45a43ce7066d0E973e44ff8949486D8c7645",
+    },
   ].filter((item) => Boolean(item.address));
 
   return (
@@ -80,14 +103,16 @@ export default function RankingPage() {
           <p className="text-xs sm:text-sm text-white/65 leading-relaxed">
             Dados auditáveis diretamente nos contratos inteligentes da{" "}
             <strong className="text-white">BNB Smart Chain</strong> sem
-            intermediários: posições de Staking, lucros ao vivo, rede de
-            comissões em <strong className="text-[#F9D13E]">3 níveis (L1, L2 e L3)</strong> e
-            capacidade <strong className="text-emerald-400">ecGas</strong>.
+            intermediários: posições de Staking em{" "}
+            <strong className="text-[#F9D13E]">eCoin, USDT e E-USD</strong>,
+            rede em <strong className="text-[#F9D13E]">3 níveis (L1–L3)</strong>,
+            capacidade <strong className="text-emerald-400">ecGas</strong> e{" "}
+            <strong className="text-emerald-300">Live Claims</strong>.
           </p>
         </header>
 
-        {/* RESUMO DAS 3 DIMENSÕES DO RANKING */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto">
+        {/* RESUMO DAS 4 DIMENSÕES DO RANKING */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-4xl mx-auto">
           <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3">
             <div className="w-8 h-8 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center shrink-0 text-[#F9D13E]">
               <Layers size={15} />
@@ -97,7 +122,7 @@ export default function RankingPage() {
                 Pools ecnTrader
               </div>
               <p className="text-[11px] text-white/55 mt-0.5">
-                Top Margin, Live Profit dinâmico e Top Gainers por período.
+                Top Margin e lucros ao vivo em eCoin, USDT e E-USD.
               </p>
             </div>
           </div>
@@ -111,8 +136,7 @@ export default function RankingPage() {
                 Rede em 3 Níveis
               </div>
               <p className="text-[11px] text-white/55 mt-0.5">
-                Comissões L1 (Direto), L2 (Indireto) e L3 (Rede) via
-                UnifiedReferralV2.
+                Comissões L1 (Direto), L2 (Indireto) e L3 (Rede).
               </p>
             </div>
           </div>
@@ -125,6 +149,18 @@ export default function RankingPage() {
               <div className="text-xs font-black text-white">ecGas & VIP</div>
               <p className="text-[11px] text-white/55 mt-0.5">
                 Capacidade energética adquirida em USDT, E-USD e eCoin.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3">
+            <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-300">
+              <Activity size={15} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-white">Live Claims</div>
+              <p className="text-[11px] text-white/55 mt-0.5">
+                Saques ao vivo de Bot Profit, Airdrop e Referral.
               </p>
             </div>
           </div>
