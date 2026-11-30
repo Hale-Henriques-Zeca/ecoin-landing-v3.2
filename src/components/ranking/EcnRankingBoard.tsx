@@ -8,6 +8,7 @@ import {
   Lock,
   TrendingUp,
   Users,
+  Bot,
 } from "lucide-react";
 import { useAccount } from "wagmi";
 import {
@@ -15,13 +16,16 @@ import {
   TraderSubMode,
   ReferralSubMode,
   PoolFilter,
+  EcGasBotFilter,
   TimeWindowKey,
   TIME_WINDOWS,
   REFERRAL_LEVEL_FILTERS,
+  getElasticBadgeNumberSize,
 } from "./rankingTypes";
 import { useEcnRanking } from "@/hooks/ranking/useEcnRanking";
 import { RankingRowCard } from "./RankingRowCard";
 import { LiveClaimsTab } from "./LiveClaimsTab";
+import { PendingRewardsTab } from "./PendingRewardsTab";
 
 export function EcnRankingBoard() {
   const { address } = useAccount();
@@ -30,9 +34,9 @@ export function EcnRankingBoard() {
   const [traderMode, setTraderMode] = useState<TraderSubMode>("topMargin");
   const [referralMode, setReferralMode] = useState<ReferralSubMode>("all");
   const [poolFilter, setPoolFilter] = useState<PoolFilter>("ALL");
+  const [ecGasBotFilter, setEcGasBotFilter] = useState<EcGasBotFilter>("ALL");
   const [timeWindow, setTimeWindow] = useState<TimeWindowKey>("90d");
 
-  // Contador regressivo visual (ciclo de 3h = 10800s)
   const [secondsLeft, setSecondsLeft] = useState<number>(9790);
 
   useEffect(() => {
@@ -54,10 +58,10 @@ export function EcnRankingBoard() {
     traderMode,
     referralMode,
     poolFilter,
+    ecGasBotFilter,
     timeWindow,
   });
 
-  // Posição da carteira conectada
   const myIndex = address
     ? entries.findIndex(
         (item) => item.address.toLowerCase() === address.toLowerCase()
@@ -70,23 +74,43 @@ export function EcnRankingBoard() {
     mainTab === "referrals" ||
     mainTab === "ecGas";
 
+  const isCustomFeedTab = mainTab === "liveClaims" || mainTab === "pending";
+
+  const myFooterMetric = myEntry
+    ? mainTab === "ecnTrader" && traderMode !== "topGainers"
+      ? myEntry.poolType === "STABLE"
+        ? `Live: +${(myEntry.liveUSDT ?? 0).toFixed(2)} USDT · +${(
+            myEntry.liveEUSD ?? 0
+          ).toFixed(2)} E-USD`
+        : `Live: +${myEntry.liveProfit.toFixed(2)} ${myEntry.rewardSymbol}`
+      : myEntry.poolType === "STABLE" && mainTab === "ecnTrader"
+      ? `+${(myEntry.periodUSDT ?? 0).toFixed(2)} USDT · +${(
+          myEntry.periodEUSD ?? 0
+        ).toFixed(2)} E-USD`
+      : mainTab === "ecGas"
+      ? `${(myEntry.gasCapacity ?? myEntry.stakedECoin).toLocaleString("en-US", {
+          maximumFractionDigits: 2,
+        })} ecGas`
+      : `+${myEntry.periodGain.toFixed(2)} ${myEntry.rewardSymbol}`
+    : "";
+
   return (
     <section className="w-full max-w-3xl mx-auto bg-[#0D1017] border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
       {/* CABEÇALHO DOURADO COM TROFÉU EM MARCA D'ÁGUA */}
-      <div className="relative p-5 sm:p-6 bg-gradient-to-b from-[#D4AF37]/20 via-[#0D1017] to-[#0D1017] border-b border-white/10">
-        <Trophy className="w-28 h-28 text-[#D4AF37]/10 absolute right-4 top-2 pointer-events-none" />
+      <div className="relative p-4 sm:p-6 bg-gradient-to-b from-[#D4AF37]/20 via-[#0D1017] to-[#0D1017] border-b border-white/10">
+        <Trophy className="w-24 h-24 sm:w-28 sm:h-28 text-[#D4AF37]/10 absolute right-3 top-2 pointer-events-none" />
 
         <div className="flex items-center justify-between gap-2 mb-4">
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-[#F9D13E] to-[#D4AF37]">
+          <h2 className="text-[clamp(1.25rem,5vw,1.875rem)] font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-[#F9D13E] to-[#D4AF37]">
             Ranking On-Chain
           </h2>
 
-          {mainTab !== "liveClaims" && (
+          {!isCustomFeedTab && (
             <button
               type="button"
               onClick={() => void refetch()}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-white/80 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-white/80 cursor-pointer shrink-0"
             >
               <RefreshCw
                 size={12}
@@ -97,112 +121,121 @@ export function EcnRankingBoard() {
           )}
         </div>
 
-        {/* ABAS PRINCIPAIS */}
-        <div className="flex items-center gap-5 sm:gap-7 border-b border-white/10 pb-2.5 text-xs sm:text-sm font-bold overflow-x-auto">
+        {/* ABAS PRINCIPAIS RESPONSIVAS (TODAS VISÍVEIS SEM CORTE LATERAL EM 320px) */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 border-b border-white/10 pb-3 text-[11px] sm:text-xs font-bold">
           <button
             type="button"
             onClick={() => setMainTab("ecnTrader")}
-            className={`pb-2 transition whitespace-nowrap cursor-pointer relative ${
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${
               mainTab === "ecnTrader"
-                ? "text-white"
-                : "text-white/50 hover:text-white/80"
+                ? "bg-[#F9D13E] text-black font-black shadow-sm shadow-[#D4AF37]/30"
+                : "bg-white/[0.04] text-white/65 hover:text-white hover:bg-white/10"
             }`}
           >
             ecnTrader
-            {mainTab === "ecnTrader" && (
-              <span className="absolute bottom-0 left-0 right-0 h-1 rounded-full bg-[#F9D13E]" />
-            )}
           </button>
 
           <button
             type="button"
             onClick={() => setMainTab("referrals")}
-            className={`pb-2 transition whitespace-nowrap cursor-pointer relative ${
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${
               mainTab === "referrals"
-                ? "text-white"
-                : "text-white/50 hover:text-white/80"
+                ? "bg-[#F9D13E] text-black font-black shadow-sm shadow-[#D4AF37]/30"
+                : "bg-white/[0.04] text-white/65 hover:text-white hover:bg-white/10"
             }`}
           >
-            Referências (Comissão)
-            {mainTab === "referrals" && (
-              <span className="absolute bottom-0 left-0 right-0 h-1 rounded-full bg-[#F9D13E]" />
-            )}
+            Referências
           </button>
 
           <button
             type="button"
             onClick={() => setMainTab("ecGas")}
-            className={`pb-2 transition whitespace-nowrap cursor-pointer relative ${
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${
               mainTab === "ecGas"
-                ? "text-white"
-                : "text-white/50 hover:text-white/80"
+                ? "bg-[#F9D13E] text-black font-black shadow-sm shadow-[#D4AF37]/30"
+                : "bg-white/[0.04] text-white/65 hover:text-white hover:bg-white/10"
             }`}
           >
-            ecGas & VIP
-            {mainTab === "ecGas" && (
-              <span className="absolute bottom-0 left-0 right-0 h-1 rounded-full bg-[#F9D13E]" />
-            )}
+            ecGas &amp; VIP
           </button>
 
           <button
             type="button"
             onClick={() => setMainTab("liveClaims")}
-            className={`pb-2 transition whitespace-nowrap cursor-pointer relative inline-flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 ${
               mainTab === "liveClaims"
-                ? "text-white"
-                : "text-white/50 hover:text-white/80"
+                ? "bg-[#F9D13E] text-black font-black shadow-sm shadow-[#D4AF37]/30"
+                : "bg-white/[0.04] text-white/65 hover:text-white hover:bg-white/10"
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span
+              className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                mainTab === "liveClaims" ? "bg-black" : "bg-emerald-400"
+              }`}
+            />
             <span>Live Claims</span>
-            {mainTab === "liveClaims" && (
-              <span className="absolute bottom-0 left-0 right-0 h-1 rounded-full bg-[#F9D13E]" />
-            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMainTab("pending")}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 ${
+              mainTab === "pending"
+                ? "bg-[#F9D13E] text-black font-black shadow-sm shadow-[#D4AF37]/30"
+                : "bg-white/[0.04] text-white/65 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                mainTab === "pending" ? "bg-black" : "bg-amber-400"
+              }`}
+            />
+            <span>Pending</span>
           </button>
         </div>
 
         {/* CONTEÚDO DO CABEÇALHO PARA AS 3 ABAS DE RANKING */}
-        {mainTab !== "liveClaims" && (
+        {!isCustomFeedTab && (
           <>
             {/* SUB-MODOS EM PÍLULA DOURADA — ECNTRADER */}
             {mainTab === "ecnTrader" && (
-              <div className="mt-4 grid grid-cols-3 p-1 rounded-full bg-black/60 border border-[#D4AF37]/40 text-[11px] sm:text-xs font-black">
+              <div className="mt-4 grid grid-cols-3 gap-1 p-1 rounded-2xl sm:rounded-full bg-black/60 border border-[#D4AF37]/40 text-[10px] sm:text-xs font-black">
                 <button
                   type="button"
                   onClick={() => setTraderMode("topMargin")}
-                  className={`py-2 px-2 rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
+                  className={`py-2 px-1.5 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
                     traderMode === "topMargin"
                       ? "bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black"
                       : "text-white/70 hover:text-white"
                   }`}
                 >
-                  <Lock size={12} />
+                  <Lock size={11} className="shrink-0" />
                   <span className="truncate">Top Margin</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setTraderMode("liveProfit")}
-                  className={`py-2 px-2 rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
+                  className={`py-2 px-1.5 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
                     traderMode === "liveProfit"
                       ? "bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black"
                       : "text-white/70 hover:text-white"
                   }`}
                 >
-                  <Flame size={12} />
+                  <Flame size={11} className="shrink-0" />
                   <span className="truncate">Live Profit</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setTraderMode("topGainers")}
-                  className={`py-2 px-2 rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
+                  className={`py-2 px-1.5 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
                     traderMode === "topGainers"
                       ? "bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black"
                       : "text-white/70 hover:text-white"
                   }`}
                 >
-                  <TrendingUp size={12} />
+                  <TrendingUp size={11} className="shrink-0" />
                   <span className="truncate">Top Gainers</span>
                 </button>
               </div>
@@ -210,22 +243,66 @@ export function EcnRankingBoard() {
 
             {/* SUB-MODOS EM PÍLULA DOURADA — REFERÊNCIAS (3 NÍVEIS + GERAL) */}
             {mainTab === "referrals" && (
-              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl sm:rounded-full bg-black/60 border border-[#D4AF37]/40 text-[11px] sm:text-xs font-black">
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl sm:rounded-full bg-black/60 border border-[#D4AF37]/40 text-[10px] sm:text-xs font-black">
                 {REFERRAL_LEVEL_FILTERS.map((lvl) => (
                   <button
                     key={lvl.key}
                     type="button"
                     onClick={() => setReferralMode(lvl.key)}
-                    className={`py-2 px-2.5 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
+                    className={`py-2 px-2 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
                       referralMode === lvl.key
                         ? "bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black"
                         : "text-white/70 hover:text-white"
                     }`}
                   >
-                    <Users size={12} className="shrink-0" />
+                    <Users size={11} className="shrink-0" />
                     <span className="truncate">{lvl.shortLabel}</span>
                   </button>
                 ))}
+              </div>
+            )}
+
+            {/* SUB-MODOS EM PÍLULA DOURADA — ECGAS & VIP (BOT ECOIN VS BOT STABLES USDT/E-USD) */}
+            {mainTab === "ecGas" && (
+              <div className="mt-4 grid grid-cols-3 gap-1 p-1 rounded-2xl sm:rounded-full bg-black/60 border border-[#D4AF37]/40 text-[10px] sm:text-xs font-black">
+                <button
+                  type="button"
+                  onClick={() => setEcGasBotFilter("ALL")}
+                  className={`py-2 px-1.5 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
+                    ecGasBotFilter === "ALL"
+                      ? "bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black"
+                      : "text-white/70 hover:text-white"
+                  }`}
+                >
+                  <Bot size={11} className="shrink-0" />
+                  <span className="truncate">Todos Bots</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setEcGasBotFilter("ECOIN_BOT")}
+                  className={`py-2 px-1.5 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
+                    ecGasBotFilter === "ECOIN_BOT"
+                      ? "bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black"
+                      : "text-white/70 hover:text-white"
+                  }`}
+                >
+                  <Bot size={11} className="shrink-0" />
+                  <span className="truncate">Bot eCoin</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setEcGasBotFilter("STABLE_BOT")}
+                  className={`py-2 px-1.5 rounded-xl sm:rounded-full flex items-center justify-center gap-1 transition cursor-pointer ${
+                    ecGasBotFilter === "STABLE_BOT"
+                      ? "bg-gradient-to-r from-[#F9D13E] to-[#D4AF37] text-black"
+                      : "text-white/70 hover:text-white"
+                  }`}
+                >
+                  <Bot size={11} className="shrink-0" />
+                  <span className="truncate">Bot Stables</span>
+                </button>
               </div>
             )}
 
@@ -253,11 +330,11 @@ export function EcnRankingBoard() {
                 referralMode === "level3" &&
                 "Comissões e expansão profunda de 3.º nível (Nível 3 — Rede) no ecossistema EdenKingDom."}
               {mainTab === "ecGas" &&
-                "Classificação de capacidade ecGas adquirida (USDT, E-USD e eCoin) e estatuto VIP ativo no ecossistema EdenKingDom."}
+                "Capacidade energética ecGas discriminada entre o Bot eCoin e o Bot Stables (USDT & E-USD) e estatuto VIP ativo."}
             </p>
 
-            {/* FILTRO DE POOL + FILTRO TEMPORAL (90 Dia, 30 Dia, 15 Dia, 7 Dia, 1 Dia) */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            {/* FILTRO DE POOL + FILTRO TEMPORAL */}
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
               {showTimeFilters ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                   {TIME_WINDOWS.map((w) => (
@@ -265,7 +342,7 @@ export function EcnRankingBoard() {
                       key={w.key}
                       type="button"
                       onClick={() => setTimeWindow(w.key)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
                         timeWindow === w.key
                           ? "bg-[#F9D13E] text-black"
                           : "bg-white/5 text-white/60 hover:bg-white/10"
@@ -283,7 +360,6 @@ export function EcnRankingBoard() {
                 </div>
               )}
 
-              {/* Filtro rápido de Pool (visível apenas na aba ecnTrader) */}
               {mainTab === "ecnTrader" && (
                 <div className="flex items-center gap-1 bg-black/50 p-1 rounded-full border border-white/10 text-[10px] font-mono">
                   {(["ALL", "ECOIN", "STABLE"] as PoolFilter[]).map((p) => (
@@ -291,7 +367,7 @@ export function EcnRankingBoard() {
                       key={p}
                       type="button"
                       onClick={() => setPoolFilter(p)}
-                      className={`px-2.5 py-0.5 rounded-full cursor-pointer transition ${
+                      className={`px-2.5 py-0.5 rounded-full cursor-pointer transition whitespace-nowrap ${
                         poolFilter === p
                           ? "bg-white/20 text-white font-bold"
                           : "text-white/50 hover:text-white"
@@ -308,7 +384,7 @@ export function EcnRankingBoard() {
               )}
             </div>
 
-            {/* CONTAGEM REGRESSIVA DE ATUALIZAÇÃO */}
+            {/* CONTAGEM REGRESSIVA */}
             <div className="mt-3 text-[11px] font-mono text-white/50">
               Próxima atualização de classificação:{" "}
               <span className="text-white/80 font-bold">
@@ -319,15 +395,18 @@ export function EcnRankingBoard() {
         )}
       </div>
 
-      {/* CORPO DINÂMICO: LIVE CLAIMS OU LISTA DO RANKING */}
+      {/* CORPO DINÂMICO: LIVE CLAIMS / PENDING / LISTA DO RANKING */}
       {mainTab === "liveClaims" ? (
-        <div className="p-4 sm:p-5">
+        <div className="p-3.5 sm:p-5">
           <LiveClaimsTab />
+        </div>
+      ) : mainTab === "pending" ? (
+        <div className="p-3.5 sm:p-5">
+          <PendingRewardsTab />
         </div>
       ) : (
         <>
-          {/* LISTA DO RANKING */}
-          <div className="p-4 sm:p-5 space-y-2.5 max-h-[540px] overflow-y-auto">
+          <div className="p-3.5 sm:p-5 space-y-2.5 max-h-[540px] overflow-y-auto">
             {isLoading ? (
               <div className="py-12 text-center text-xs font-mono text-white/50">
                 A sincronizar posições on-chain na BNB Smart Chain...
@@ -354,27 +433,31 @@ export function EcnRankingBoard() {
             )}
           </div>
 
-          {/* BARRA FIXA DA POSIÇÃO DO UTILIZADOR CONECTADO */}
+          {/* BARRA FIXA DA POSIÇÃO DO UTILIZADOR CONECTADO (RESPONSIVA & ELÁSTICA) */}
           {myEntry && (
-            <div className="p-3.5 sm:p-4 bg-[#D4AF37]/15 border-t border-[#D4AF37]/40 flex items-center justify-between gap-3 text-xs font-mono">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2.5 py-1 rounded-lg bg-[#D4AF37] text-black font-black shrink-0">
+            <div className="p-3 sm:p-4 bg-[#D4AF37]/15 border-t border-[#D4AF37]/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-mono">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-2 py-0.5 rounded-lg bg-[#D4AF37] text-black font-black shrink-0">
                   #{myIndex + 1}
                 </span>
-                <div className="truncate">
+                <div className="min-w-0">
                   <div className="text-white font-bold truncate">
                     A Minha Posição ({myEntry.vipTier})
                   </div>
-                  <div className="text-[11px] text-white/70 truncate">
+                  <div className="text-[10px] sm:text-[11px] text-white/70 truncate">
                     {mainTab === "referrals"
-                      ? `Rede: ${myEntry.directReferralsCount ?? 0} convidados (L1: ${
+                      ? `Rede: ${myEntry.directReferralsCount ?? 0} convidados (L1:${
                           myEntry.l1Count ?? 0
-                        } · L2: ${myEntry.l2Count ?? 0} · L3: ${
+                        } · L2:${myEntry.l2Count ?? 0} · L3:${
                           myEntry.l3Count ?? 0
                         })`
                       : mainTab === "ecGas"
-                      ? `Capacidade ecGas: ${(
-                          myEntry.gasCapacity ?? myEntry.stakedECoin
+                      ? `Bot eCoin: ${(
+                          myEntry.gasCapacityECoin ?? 0
+                        ).toLocaleString("en-US", {
+                          maximumFractionDigits: 2,
+                        })} · Bot Stables: ${(
+                          myEntry.gasCapacityStable ?? 0
                         ).toLocaleString("en-US", {
                           maximumFractionDigits: 2,
                         })}`
@@ -385,20 +468,12 @@ export function EcnRankingBoard() {
                 </div>
               </div>
 
-              <div className="text-right shrink-0 font-black text-[#F9D13E]">
-                {mainTab === "ecnTrader" && traderMode !== "topGainers"
-                  ? myEntry.poolType === "STABLE"
-                    ? `Live: +${(myEntry.liveUSDT ?? 0).toFixed(2)} USDT · +${(
-                        myEntry.liveEUSD ?? 0
-                      ).toFixed(2)} E-USD`
-                    : `Live: +${myEntry.liveProfit.toFixed(2)} ${
-                        myEntry.rewardSymbol
-                      }`
-                  : myEntry.poolType === "STABLE" && mainTab === "ecnTrader"
-                  ? `+${(myEntry.periodUSDT ?? 0).toFixed(2)} USDT · +${(
-                      myEntry.periodEUSD ?? 0
-                    ).toFixed(2)} E-USD`
-                  : `+${myEntry.periodGain.toFixed(2)} ${myEntry.rewardSymbol}`}
+              <div
+                className={`sm:text-right font-black text-[#F9D13E] tabular-nums whitespace-nowrap pl-9 sm:pl-0 ${getElasticBadgeNumberSize(
+                  myFooterMetric
+                )}`}
+              >
+                {myFooterMetric}
               </div>
             </div>
           )}

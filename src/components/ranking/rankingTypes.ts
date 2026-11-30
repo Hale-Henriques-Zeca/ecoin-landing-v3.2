@@ -1,8 +1,14 @@
-export type MainRankingTab = "ecnTrader" | "referrals" | "ecGas" | "liveClaims";
+export type MainRankingTab =
+  | "ecnTrader"
+  | "referrals"
+  | "ecGas"
+  | "liveClaims"
+  | "pending";
 
 export type TraderSubMode = "topMargin" | "liveProfit" | "topGainers";
 export type ReferralSubMode = "all" | "level1" | "level2" | "level3";
 export type PoolFilter = "ALL" | "ECOIN" | "STABLE";
+export type EcGasBotFilter = "ALL" | "ECOIN_BOT" | "STABLE_BOT";
 export type TimeWindowKey = "90d" | "30d" | "15d" | "7d" | "1d";
 
 export type RewardAssetSymbol = "eCoin" | "USDT" | "E-USD" | "BNB";
@@ -10,7 +16,7 @@ export type RewardAssetSymbol = "eCoin" | "USDT" | "E-USD" | "BNB";
 export interface RankingEntry {
   address: `0x${string}`;
   displayName: string;
-  stakedECoin: number; // Principal em eCoin no Staking (ou volume de gás na aba ecGas)
+  stakedECoin: number; // Principal em eCoin no Staking (ou capacidade total na aba ecGas)
   poolSharePercent: number; // % de participação no pool total
   liveProfit: number; // Lucro pendente ao vivo (zera ao sacar)
   periodGain: number; // Acumulado na janela (90d, 30d, 15d, 7d, 1d)
@@ -24,10 +30,14 @@ export interface RankingEntry {
   periodUSDT?: number;
   periodEUSD?: number;
 
-  // Breakdown detalhado ecGas & VIP
+  // Breakdown detalhado ecGas & VIP (Bot eCoin vs Bot Stables USDT/E-USD)
   gasCapacity?: number;
   gasConsumed?: number;
   gasRemaining?: number;
+  gasCapacityECoin?: number;
+  gasRemainingECoin?: number;
+  gasCapacityStable?: number;
+  gasRemainingStable?: number;
   gasSpentUSDT?: number;
   gasSpentEUSD?: number;
   gasSpentECoin?: number;
@@ -86,4 +96,28 @@ export function getBscScanAddressUrl(
 ): string {
   if (txHash) return `https://bscscan.com/tx/${txHash}`;
   return `https://bscscan.com/address/${address}`;
+}
+
+/**
+ * Escala tipográfica elástica para valores principais nos cartões (320px -> desktop).
+ * Reduz o tamanho em px conforme a quantidade de caracteres aumenta, evitando quebra/overflow.
+ */
+export function getElasticPrimaryNumberSize(valueStr: string): string {
+  const len = valueStr.length;
+  if (len <= 8) return "text-[clamp(0.8rem,3.6vw,1.02rem)]";
+  if (len <= 11) return "text-[clamp(0.72rem,3.2vw,0.92rem)]";
+  if (len <= 14) return "text-[clamp(0.64rem,2.8vw,0.82rem)]";
+  if (len <= 18) return "text-[clamp(0.57rem,2.45vw,0.74rem)]";
+  return "text-[clamp(0.5rem,2.15vw,0.66rem)]";
+}
+
+/**
+ * Escala tipográfica elástica para badges secundários e valores auxiliares.
+ */
+export function getElasticBadgeNumberSize(valueStr: string): string {
+  const len = valueStr.length;
+  if (len <= 10) return "text-[clamp(0.62rem,2.6vw,0.72rem)]";
+  if (len <= 15) return "text-[clamp(0.56rem,2.35vw,0.66rem)]";
+  if (len <= 20) return "text-[clamp(0.51rem,2.1vw,0.61rem)]";
+  return "text-[clamp(0.47rem,1.9vw,0.56rem)]";
 }

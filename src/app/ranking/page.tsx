@@ -9,6 +9,7 @@ import {
   Zap,
   Layers,
   Activity,
+  Clock,
 } from "lucide-react";
 import { EcnRankingBoard } from "@/components/ranking/EcnRankingBoard";
 import { CONTRACTS } from "@/lib/contracts/contracts";
@@ -17,11 +18,15 @@ export default function RankingPage() {
   const verifiedContracts = [
     {
       label: "Stable Staking",
-      address: CONTRACTS.MINING_STAKING,
+      address:
+        CONTRACTS.MINING_STAKING ||
+        "0x3Afa8F637DAEEd848693D7D5Ad95E9D432FF1CfA",
     },
     {
       label: "eCoin Staking",
-      address: CONTRACTS.eCoin_Mining_Staking_eCoin,
+      address:
+        CONTRACTS.eCoin_Mining_Staking_eCoin ||
+        "0x230E9c141521D4Ca3ccBEf35D0D91Da96d9B23d9",
     },
     {
       label: "Unified Referral (3 Níveis)",
@@ -72,9 +77,9 @@ export default function RankingPage() {
         <div className="absolute bottom-1/4 -right-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-[110px]" />
       </div>
 
-      <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 space-y-6">
+      <div className="relative z-10 max-w-4xl mx-auto px-3 sm:px-6 pt-5 sm:pt-10 space-y-5 sm:space-y-6">
         {/* BARRA SUPERIOR DE NAVEGAÇÃO */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <Link
             href="/"
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-white/80 hover:text-[#F9D13E] transition"
@@ -83,84 +88,94 @@ export default function RankingPage() {
             <span>Voltar ao Ecossistema</span>
           </Link>
 
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[11px] font-mono text-[#F9D13E]">
-            <ShieldCheck size={14} className="text-emerald-400" />
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[10px] sm:text-[11px] font-mono text-[#F9D13E]">
+            <ShieldCheck size={14} className="text-emerald-400 shrink-0" />
             <span>BNB Smart Chain • Leitura Direta Multicall</span>
           </div>
         </div>
 
-        {/* HERO HEADER DA PÁGINA DE RANKING */}
-        <header className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-black uppercase tracking-[0.2em] text-[#D4AF37]">
+        {/* HERO HEADER */}
+        <header className="text-center space-y-2.5 max-w-2xl mx-auto">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] text-[#D4AF37]">
             <Trophy size={13} />
             <span>EdenKingDom Leaderboard</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-[#F9D13E] to-[#D4AF37]">
+          <h1 className="text-[clamp(1.5rem,6vw,2.25rem)] font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-[#F9D13E] to-[#D4AF37]">
             Classificação Global On-Chain
           </h1>
 
           <p className="text-xs sm:text-sm text-white/65 leading-relaxed">
             Dados auditáveis diretamente nos contratos inteligentes da{" "}
-            <strong className="text-white">BNB Smart Chain</strong> sem
-            intermediários: posições de Staking em{" "}
+            <strong className="text-white">BNB Smart Chain</strong>: posições em{" "}
             <strong className="text-[#F9D13E]">eCoin, USDT e E-USD</strong>,
             rede em <strong className="text-[#F9D13E]">3 níveis (L1–L3)</strong>,
-            capacidade <strong className="text-emerald-400">ecGas</strong> e{" "}
-            <strong className="text-emerald-300">Live Claims</strong>.
+            capacidade <strong className="text-emerald-400">ecGas</strong>,{" "}
+            <strong className="text-emerald-300">Live Claims</strong> e lucros{" "}
+            <strong className="text-amber-300">Pending</strong>.
           </p>
         </header>
 
-        {/* RESUMO DAS 4 DIMENSÕES DO RANKING */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-4xl mx-auto">
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3">
+        {/* RESUMO DAS 5 DIMENSÕES */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 max-w-4xl mx-auto">
+          <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center shrink-0 text-[#F9D13E]">
               <Layers size={15} />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-black text-white">
-                Pools ecnTrader
-              </div>
+              <div className="text-xs font-black text-white">ecnTrader</div>
               <p className="text-[11px] text-white/55 mt-0.5">
-                Top Margin e lucros ao vivo em eCoin, USDT e E-USD.
+                Stake e lucros em eCoin, USDT e E-USD.
               </p>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3">
+          <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-[#ff007f]/15 border border-[#ff007f]/30 flex items-center justify-center shrink-0 text-pink-300">
               <Users size={15} />
             </div>
             <div className="min-w-0">
               <div className="text-xs font-black text-white">
-                Rede em 3 Níveis
+                Rede 3 Níveis
               </div>
               <p className="text-[11px] text-white/55 mt-0.5">
-                Comissões L1 (Direto), L2 (Indireto) e L3 (Rede).
+                Comissões L1, L2 e L3 em tempo real.
               </p>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3">
+          <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-300">
               <Zap size={15} />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-black text-white">ecGas & VIP</div>
+              <div className="text-xs font-black text-white">ecGas &amp; VIP</div>
               <p className="text-[11px] text-white/55 mt-0.5">
-                Capacidade energética adquirida em USDT, E-USD e eCoin.
+                Gás do Bot eCoin e Bot Stables.
               </p>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-3">
+          <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-300">
               <Activity size={15} />
             </div>
             <div className="min-w-0">
               <div className="text-xs font-black text-white">Live Claims</div>
               <p className="text-[11px] text-white/55 mt-0.5">
-                Saques ao vivo de Bot Profit, Airdrop e Referral.
+                Saques já pagos pelos coletores.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-300">
+              <Clock size={15} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-white">Pending</div>
+              <p className="text-[11px] text-white/55 mt-0.5">
+                Lucros por sacar e GasRest por carteira.
               </p>
             </div>
           </div>
