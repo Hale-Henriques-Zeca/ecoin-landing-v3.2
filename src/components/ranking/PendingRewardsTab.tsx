@@ -137,7 +137,7 @@ export function PendingRewardsTab() {
               Bot Stables (USDT &amp; E-USD)
             </span>{" "}
             e <span className="text-[#F9D13E] font-semibold">Bot eCoin</span>,
-            incluindo <span className="text-emerald-300 font-mono">GasRest</span>.
+            incluindo <span className="text-emerald-300 font-mono">ecGasRest</span>.
           </p>
         </div>
 
@@ -387,7 +387,7 @@ export function PendingRewardsTab() {
                     }`}
                   >
                     <Zap size={10} />
-                    GasRest: <strong>{gasRestStr}</strong>
+                    ecGasRest: <strong>{gasRestStr}</strong>
                   </span>
 
                   <span
@@ -399,11 +399,11 @@ export function PendingRewardsTab() {
                   >
                     {item.willAccumulate ? (
                       <>
-                        <CheckCircle2 size={10} /> Minerando
+                        <CheckCircle2 size={10} /> Trading Active
                       </>
                     ) : (
                       <>
-                        <PauseCircle size={10} /> Pausado
+                        <PauseCircle size={10} /> Trading Paused
                       </>
                     )}
                   </span>

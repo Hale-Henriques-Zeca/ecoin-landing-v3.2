@@ -318,7 +318,7 @@ export function RankingRowCard({
                 )}`}
               >
                 <Bot size={10} />
-                Bot eCoin: <strong>{gasECoinCapStr}</strong> (Rest:{" "}
+                Bot eCoin: <strong>{gasECoinCapStr}</strong> (ecGasRest:{" "}
                 {gasECoinRemStr})
               </span>
             )}
@@ -331,7 +331,7 @@ export function RankingRowCard({
               >
                 <Bot size={10} />
                 Bot Stables (USDT/E-USD): <strong>{gasStableCapStr}</strong>{" "}
-                (Rest: {gasStableRemStr})
+                (ecGasRest: {gasStableRemStr})
               </span>
             )}
 
