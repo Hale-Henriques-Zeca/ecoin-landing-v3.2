@@ -124,7 +124,7 @@ export default function LiquidityAdminPanel() {
 
   /* ================= LEITURA DE OWNER ================= */
   const { data: owner } = useReadContract({
-    address: CONTRACTS.LIQUIDITY_VAULT as `0x${string}`,
+    address: CONTRACTS.LIQUIDITY_RESERVE_VAULT as `0x${string}`,
     abi: vaultAbi,
     functionName: "owner",
   });
@@ -140,13 +140,13 @@ export default function LiquidityAdminPanel() {
     address: activeToken.isNative ? undefined : activeToken.address,
     abi: erc20Abi,
     functionName: "balanceOf",
-    args: [CONTRACTS.LIQUIDITY_VAULT as `0x${string}`],
+    args: [CONTRACTS.LIQUIDITY_RESERVE_VAULT as `0x${string}`],
     query: { refetchInterval: 4000, enabled: !activeToken.isNative },
   });
 
   // Balance Nativo BNB
   const { data: bnbVaultBalance } = useBalance({
-    address: CONTRACTS.LIQUIDITY_VAULT as `0x${string}`,
+    address: CONTRACTS.LIQUIDITY_RESERVE_VAULT as `0x${string}`,
     query: { refetchInterval: 4000, enabled: activeToken.isNative },
   });
 
@@ -181,7 +181,7 @@ export default function LiquidityAdminPanel() {
           address: activeToken.address,
           abi: erc20Abi,
           functionName: "approve",
-          args: [CONTRACTS.LIQUIDITY_VAULT as `0x${string}`, parsed],
+          args: [CONTRACTS.LIQUIDITY_RESERVE_VAULT as `0x${string}`, parsed],
           account: address,
           chain: bsc,
         });
@@ -191,7 +191,7 @@ export default function LiquidityAdminPanel() {
 
       // Executa o Depósito no Cofre
       await writeContractAsync({
-        address: CONTRACTS.LIQUIDITY_VAULT as `0x${string}`,
+        address: CONTRACTS.LIQUIDITY_RESERVE_VAULT as `0x${string}`,
         abi: vaultAbi,
         functionName: "deposit",
         args: [activeToken.address, parsed],
@@ -233,7 +233,7 @@ export default function LiquidityAdminPanel() {
       const parsed = parseUnits(amount, activeToken.decimals);
 
       await writeContractAsync({
-        address: CONTRACTS.LIQUIDITY_VAULT as `0x${string}`,
+        address: CONTRACTS.LIQUIDITY_RESERVE_VAULT as `0x${string}`,
         abi: vaultAbi,
         functionName: "withdraw",
         args: [activeToken.address, parsed, withdrawTo as `0x${string}`],
