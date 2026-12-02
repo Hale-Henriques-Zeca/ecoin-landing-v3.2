@@ -1,410 +1,401 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Cpu,
-  BarChart3,
-  Wallet,
-  Settings,
-  History,
-  Gift,
-  Coins,
-  ShieldCheck,
-} from "lucide-react";
-import { formatUnits } from "viem";
-
-// Wagmi & Contracts
+import React, { useState } from "react";
 import {
   useAccount,
+  useDisconnect,
   useReadContracts,
+  usePublicClient,
   useSwitchChain,
-  useChainId,
 } from "wagmi";
+import { bsc } from "wagmi/chains";
+import { useQueryClient } from "@tanstack/react-query";
 import { CONTRACTS } from "@/lib/contracts/contracts";
-import { eDollarMiningStakingAbi } from "@/lib/abis/eDollarMining/eDollarMiningStakingAbi";
+import { miningStakingAdminAbi } from "@/lib/abis/eDollarMining/miningStakingAdminAbi";
+import { treasuryVaultAbi } from "@/lib/abis/treasuryVaultAbi";
+import { eDollarEcGasSaleAbi } from "@/lib/abis/eDollarMining/eDollarEcGasSaleAbi";
 
-// Contexts & Hooks
-import { useTransactionStateeDollar } from "@/hooks/eDollarMining/useTransactionStateeDollar";
-import { useMiningStakingeDollar } from "@/hooks/eDollarMining/useMiningStakingeDollar";
-import { useEcGas } from "@/hooks/eDollarMining/useEcGas";
-import { useRewardStreamingeDollar } from "@/hooks/eDollarMining/useRewardStreamingeDollar";
-import { useOverflowAnalyticseDollar } from "@/hooks/eDollarMining/useOverflowAnalyticseDollar";
+import {
+  ecGasStatusViewAbi,
+  extractErrorMessage,
+  AdminFeedbackState,
+  ExecuteTxFn,
+} from "@/components/mining/eDollar/MiningMainPage/Components/admin/eDollarProtocol/stablecoinAdminConfig";
+import {
+  AdminAccessGuard,
+  AdminFeedbackBanner,
+} from "@/components/mining/eDollar/MiningMainPage/Components/admin/StablecoinSharedUI";
+import { StablecoinHeaderAndMetrics } from "@/components/mining/eDollar/MiningMainPage/Components/admin/StablecoinHeaderAndMetrics";
+import { TreasuryVaultPanel } from "@/components/mining/eDollar/MiningMainPage/Components/admin/TreasuryVaultPanel";
+import { SecurityControlsPanel } from "@/components/mining/eDollar/MiningMainPage/Components/admin/SecurityControlsPanel";
+import { MiningRewardsPanel } from "@/components/mining/eDollar/MiningMainPage/Components/admin/MiningRewardsPanel";
+import { EcGasEnginePanel } from "@/components/mining/eDollar/MiningMainPage/Components/admin/EcGasEnginePanel";
+import { DepositTokenControlsPanel } from "@/components/mining/eDollar/MiningMainPage/Components/admin/DepositTokenControlsPanel";
+import { AuthorizedInjectorsPanel } from "@/components/mining/eDollar/MiningMainPage/Components/admin/AuthorizedInjectorsPanel";
+import { ProtocolStatusPanel } from "@/components/mining/eDollar/MiningMainPage/Components/admin/ProtocolStatusPanel";
 
-// Components
-import { ConnectButton } from "@rainbow-me/rainbowkit";
-import AdminPage from "@/components/mining/eDollar/MiningMainPage/Components/AdminPage";
-import GasCapacityPanel from "@/components/mining/eDollar/MiningMainPage/Components/GasCapacityPanel";
-import MiningHistoryPanel from "@/components/mining/eDollar/MiningMainPage/Components/MiningHistoryPanel";
-import ReferralCodePanel from "@/components/ReferralCodePanel/ReferralCodePanel";
-import SimulatorRedirectCard from "@/components/Cards/SimulatorRedirectCard";
-import ProfitSimulatorCard from "@/components/Cards/ProfitSimulatorCard";
-
-// CTA & Footer
-import { SmartPoolsCTA } from "@/components/CTA/SmartPoolsCTA/SmartPoolsCTA";
-import { TeamLeaderCTA } from "@/components/CTA/TeamLeaderCTA/TeamLeaderCTA";
-
-// Shareholder Sub-Tabs (eDollar)
-import MiningTab from "@/components/mining/eDollar/MiningTab";
-import RecompensasTab from "@/components/mining/eDollar/RecompensasTab";
-import StakeTab from "@/components/mining/eDollar/StakeTab";
-import CommitmentSealTab from "@/components/mining/eDollar/CommitmentSealTab";
-import AnalyticsTab from "@/components/mining/eDollar/AnalyticsTab";
-import SocialFooter from "@/components/Footer/SocialFooter";
-import ReferralModal from "@/components/mining/eDollar/ReferralModal";
-
-export default function ShareholdersPage() {
-  const { isConnected, address } = useAccount();
+export default function AdminPage() {
+  const { address, isConnected, chain } = useAccount();
+  const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
-  const chainId = useChainId();
+  const publicClient = usePublicClient({ chainId: bsc.id });
+  const queryClient = useQueryClient();
 
-  const gas = useEcGas(address);
-  const overflow = useOverflowAnalyticseDollar();
-  const mining = useMiningStakingeDollar();
-  const streaming = useRewardStreamingeDollar(address);
-  const claimTx = useTransactionStateeDollar();
+  const treasuryAddress = CONTRACTS.TREASURY as `0x${string}`;
+  const miningStakingAddress = CONTRACTS.MINING_STAKING as `0x${string}`;
+  const ecGasSaleAddress = CONTRACTS.ECGAS_SALE as `0x${string}`;
+  const usdtAddress = CONTRACTS.USDT as `0x${string}`;
+  const eusdAddress = CONTRACTS.EUSD as `0x${string}`;
+  const ecoinAddress = CONTRACTS.ECOIN as `0x${string}`;
+  const configOwnerAddress = CONTRACTS.MINING_OWNER.toLowerCase();
 
-  // 🗂️ NAVEGAÇÃO COMPATÍVEL COM SHAREHOLDERS
-  const [activeTab, setActiveTab] = useState<string>("shareholders");
+  const isCorrectChain = chain?.id === bsc.id;
+  const enabledQuery = isConnected && isCorrectChain;
 
-  // Endereço do Owner/Admin lido diretamente de CONTRACTS (sem .env)
-  const contractsRecord = CONTRACTS as Record<string, string | undefined>;
-  const configOwnerAddress = (
-    contractsRecord.MINING_OWNER ??
-    contractsRecord.OWNER ??
-    contractsRecord.ADMIN ??
-    ""
-  ).toLowerCase();
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [feedback, setFeedback] = useState<AdminFeedbackState>(null);
 
-  const contractConfig = {
-    abi: eDollarMiningStakingAbi,
-    address: CONTRACTS.MINING_STAKING,
-    chainId: 56,
-  } as const;
+  /* ================= LEITURAS MULTICALL ON-CHAIN ================= */
 
-  const baseContracts = [
+  const baseReads = [
+    // [0] Mining Staking Owner
     {
-      ...contractConfig,
+      address: miningStakingAddress,
+      abi: miningStakingAdminAbi,
       functionName: "owner",
+      chainId: bsc.id,
+    },
+    // [1] Treasury Vault Owner
+    {
+      address: treasuryAddress,
+      abi: treasuryVaultAbi,
+      functionName: "owner",
+      chainId: bsc.id,
+    },
+    // [2] Treasury USDT Balance
+    {
+      address: treasuryAddress,
+      abi: treasuryVaultAbi,
+      functionName: "balanceOf",
+      args: [usdtAddress],
+      chainId: bsc.id,
+    },
+    // [3] Treasury EUSD Balance
+    {
+      address: treasuryAddress,
+      abi: treasuryVaultAbi,
+      functionName: "balanceOf",
+      args: [eusdAddress],
+      chainId: bsc.id,
+    },
+    // [4] Treasury ECOIN Balance
+    {
+      address: treasuryAddress,
+      abi: treasuryVaultAbi,
+      functionName: "balanceOf",
+      args: [ecoinAddress],
+      chainId: bsc.id,
+    },
+    // [5] Treasury Native BNB Balance
+    {
+      address: treasuryAddress,
+      abi: treasuryVaultAbi,
+      functionName: "bnbBalance",
+      chainId: bsc.id,
+    },
+    // [6] Mining Total Staked
+    {
+      address: miningStakingAddress,
+      abi: miningStakingAdminAbi,
+      functionName: "totalStaked",
+      chainId: bsc.id,
+    },
+    // [7] Mining USDT Reward Buffer
+    {
+      address: miningStakingAddress,
+      abi: miningStakingAdminAbi,
+      functionName: "rewardBufferUSDT",
+      chainId: bsc.id,
+    },
+    // [8] Mining EUSD Reward Buffer
+    {
+      address: miningStakingAddress,
+      abi: miningStakingAdminAbi,
+      functionName: "rewardBufferEUSD",
+      chainId: bsc.id,
+    },
+    // [9] ecGas Rate
+    {
+      address: ecGasSaleAddress,
+      abi: eDollarEcGasSaleAbi,
+      functionName: "rate",
+      chainId: bsc.id,
+    },
+    // [10] ecGas USDT Enabled
+    {
+      address: ecGasSaleAddress,
+      abi: ecGasStatusViewAbi,
+      functionName: "usdtEnabled",
+      chainId: bsc.id,
+    },
+    // [11] ecGas EUSD Enabled
+    {
+      address: ecGasSaleAddress,
+      abi: ecGasStatusViewAbi,
+      functionName: "eusdEnabled",
+      chainId: bsc.id,
     },
   ] as const;
 
-  const userContracts = address
+  const userReads = address
     ? ([
+        // [12] Mining Authorized Injector
         {
-          ...contractConfig,
-          functionName: "pendingRewards",
+          address: miningStakingAddress,
+          abi: miningStakingAdminAbi,
+          functionName: "authorizedInjectors",
           args: [address],
+          chainId: bsc.id,
+        },
+        // [13] Treasury Authorized Spender
+        {
+          address: treasuryAddress,
+          abi: treasuryVaultAbi,
+          functionName: "authorizedSpenders",
+          args: [address],
+          chainId: bsc.id,
+        },
+        // [14] Treasury Authorized Caller
+        {
+          address: treasuryAddress,
+          abi: treasuryVaultAbi,
+          functionName: "authorizedCallers",
+          args: [address],
+          chainId: bsc.id,
         },
       ] as const)
     : ([] as const);
 
-  const { data: contractReads } = useReadContracts({
-    contracts: [...baseContracts, ...userContracts],
+  const {
+    data: reads,
+    isLoading: isLoadingReads,
+    refetch: refetchAllContractReads,
+  } = useReadContracts({
+    contracts: [...baseReads, ...userReads],
     query: {
-      refetchInterval: 10000,
+      enabled: enabledQuery,
+      refetchInterval: 15_000,
     },
   });
 
-  // Leitura On-Chain do Owner do Contrato de Mineração eDollar
-  const onChainOwner =
-    contractReads?.[0]?.status === "success"
-      ? String(contractReads[0].result).toLowerCase()
+  /* ================= CONTROLE DE ACESSO ON-CHAIN ================= */
+
+  const stakingOwner =
+    reads?.[0]?.status === "success"
+      ? String(reads[0].result).toLowerCase()
+      : "";
+  const treasuryOwner =
+    reads?.[1]?.status === "success"
+      ? String(reads[1].result).toLowerCase()
       : "";
 
-  const pending =
-    address && contractReads?.[1]?.status === "success"
-      ? (contractReads[1].result as readonly [bigint, bigint])
-      : undefined;
+  const isCurrentAddressInjector =
+    address && reads?.[12]?.status === "success"
+      ? Boolean(reads[12].result)
+      : false;
+  const isCurrentAddressSpender =
+    address && reads?.[13]?.status === "success"
+      ? Boolean(reads[13].result)
+      : false;
 
-  const preview = gas.preview;
-  const remainingCapacity = preview ? Number(formatUnits(preview[2], 18)) : 0;
-  const usedCapacity = preview ? Number(formatUnits(preview[3], 18)) : 0;
-  const maxCapacity = preview ? Number(formatUnits(preview[4], 18)) : 0;
-  const csBalance = remainingCapacity;
-  const stakeActive = Number(mining.userStake) > 0;
-  const simulatedWillMine = remainingCapacity > 0 && stakeActive;
+  const normalizedUser = address?.toLowerCase();
 
-  const pendingUSDT = pending ? Number(formatUnits(pending[0], 18)) : 0;
-  const pendingEUSD = pending ? Number(formatUnits(pending[1], 18)) : 0;
-
-  const totalRewardsUSD = pendingUSDT + pendingEUSD;
-  const withdrawFeeUSD = totalRewardsUSD * 0.01;
-  const withdrawNetUSD = totalRewardsUSD - withdrawFeeUSD;
-
-  // Verificação de Owner via CONTRACTS ou OwnableUpgradeable.owner() on-chain
-  const resolvedOwner = configOwnerAddress || onChainOwner;
   const isOwner = Boolean(
     isConnected &&
-      address &&
-      resolvedOwner &&
-      address.toLowerCase() === resolvedOwner
+      normalizedUser &&
+      (normalizedUser === stakingOwner ||
+        normalizedUser === treasuryOwner ||
+        normalizedUser === configOwnerAddress)
   );
 
-  const stats = {
-    totalStaked: `${mining.total} eCoin`,
-    myStake: `${mining.userStake} eCoin`,
-    pendingUSDT: `${streaming.visualUSDT.toFixed(6)} USDT`,
-    pendingEUSD: `${streaming.visualEUSD.toFixed(6)} eUSD`,
-    totalStakers: mining.totalStakers.toString(),
-    share: `${mining.share.toFixed(8)}%`,
-  };
+  const isAuthorizedOperator =
+    isOwner || isCurrentAddressInjector || isCurrentAddressSpender;
 
-  useEffect(() => {
-    if (!isConnected) return;
-    if (chainId !== 56) {
-      switchChain({ chainId: 56 });
-    }
-  }, [isConnected, chainId, switchChain]);
+  /* ================= SYNC & EXECUTOR CENTRAL DE TRANSAÇÕES ================= */
 
-  useEffect(() => {
-    if (mining.claimConfirmed) {
-      claimTx.setState("success");
-      const timer = setTimeout(() => {
-        claimTx.setState("idle");
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mining.claimConfirmed]);
-
-  // 📌 MAPA DE NAVEGAÇÃO COM ROTAS DEDICADAS
-  const menuItems = [
-    {
-      id: "shareholders",
-      label: "Participação",
-      icon: Cpu,
-      href: "/eCoinShareHolder/eDollar/ParticipationTab",
-    },
-    {
-      id: "recompensas",
-      label: "DIVIDENDOS",
-      icon: Gift,
-      href: "/eCoinShareHolder/eDollar/ProfitTab",
-    },
-    {
-      id: "stake",
-      label: "AÇÕES",
-      icon: Coins,
-      href: "/eCoinShareHolder/eDollar/StakeTab",
-    },
-    {
-      id: "cs_vault",
-      label: "SELOS",
-      icon: ShieldCheck,
-      href: "/eCoinShareHolder/eDollar/CommitmentSealTab",
-    },
-    {
-      id: "analytics",
-      label: "Métricas",
-      icon: BarChart3,
-      href: "/eCoinShareHolder/eDollar/AnalyticsTab",
-    },
-    {
-      id: "historico",
-      label: "HISTÓRICO",
-      icon: History,
-      href: "/eCoinShareHolder/eDollar/HistoryTab",
-    },
-    {
-      id: "portfolio",
-      label: "PORTFOLIO",
-      icon: Wallet,
-      href: "/eCoinShareHolder/eDollar/PortfolioTab",
-    },
-    {
-      id: "config",
-      label: "CONFIGURAÇÕES",
-      icon: Settings,
-      href: "/eCoinShareHolder/eDollar/ProfileTab",
-    },
-  ];
-
-  const handleClaimRewards = async () => {
+  async function syncAllReads() {
+    setIsRefreshing(true);
     try {
-      claimTx.setState("wallet");
-      await mining.claim();
-      claimTx.setState("submitted");
-    } catch (error) {
-      console.error("Erro ao resgatar dividendos:", error);
-      claimTx.setState("error");
+      await Promise.all([
+        refetchAllContractReads(),
+        queryClient.invalidateQueries(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
+  const executeTx: ExecuteTxFn = async (
+    actionKey,
+    successLabel,
+    fn,
+    onSuccessReset
+  ) => {
+    try {
+      setFeedback(null);
+      setBusyAction(actionKey);
+      const hash = await fn();
+      if (publicClient) {
+        await publicClient.waitForTransactionReceipt({ hash });
+      }
+      await syncAllReads();
+      onSuccessReset?.();
+      setFeedback({
+        type: "success",
+        message: successLabel,
+        txHash: hash,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message: extractErrorMessage(err),
+      });
+    } finally {
+      setBusyAction(null);
     }
   };
+
+  /* ================= BLOQUEIOS DE ACESSO ================= */
+
+  if (
+    !isConnected ||
+    !isCorrectChain ||
+    (!isLoadingReads && !isAuthorizedOperator)
+  ) {
+    return (
+      <AdminAccessGuard
+        isConnected={isConnected}
+        isCorrectChain={isCorrectChain}
+        isCheckingPermission={isLoadingReads}
+        isAuthorizedOperator={isAuthorizedOperator}
+        address={address}
+        onSwitchChain={() => switchChain?.({ chainId: bsc.id })}
+        onDisconnect={() => disconnect()}
+      />
+    );
+  }
+
+  /* ================= VALORES NORMALIZADOS ================= */
+
+  const treasuryUSDTBN =
+    reads?.[2]?.status === "success" ? (reads[2].result as bigint) : 0n;
+  const treasuryEUSDBN =
+    reads?.[3]?.status === "success" ? (reads[3].result as bigint) : 0n;
+  const treasuryECOINBN =
+    reads?.[4]?.status === "success" ? (reads[4].result as bigint) : 0n;
+  const totalStakedBN =
+    reads?.[6]?.status === "success" ? (reads[6].result as bigint) : 0n;
+  const rewardUSDTBN =
+    reads?.[7]?.status === "success" ? (reads[7].result as bigint) : 0n;
+  const rewardEUSDBN =
+    reads?.[8]?.status === "success" ? (reads[8].result as bigint) : 0n;
+  const gasRateBN =
+    reads?.[9]?.status === "success" ? (reads[9].result as bigint) : 0n;
+
+  const usdtEnabled =
+    reads?.[10]?.status === "success" ? Boolean(reads[10].result) : undefined;
+  const eusdEnabled =
+    reads?.[11]?.status === "success" ? Boolean(reads[11].result) : undefined;
 
   return (
-    <main className="min-h-screen bg-[#070708] text-white pt-20 pb-28 lg:pb-12 px-4 md:px-8 relative overflow-x-hidden">
-      <div className="fixed inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(212,175,55,0.08),transparent_50%)] pointer-events-none" />
+    <div className="w-full space-y-6 sm:space-y-8 overflow-x-hidden">
+      {/* CABEÇALHO & KPIs GLOBAIS */}
+      <StablecoinHeaderAndMetrics
+        isOwner={isOwner}
+        isCurrentAddressInjector={isCurrentAddressInjector}
+        isRefreshing={isRefreshing}
+        onSyncAll={syncAllReads}
+        treasuryUSDTBN={treasuryUSDTBN}
+        treasuryEUSDBN={treasuryEUSDBN}
+        treasuryECOINBN={treasuryECOINBN}
+        totalStakedBN={totalStakedBN}
+        gasRateBN={gasRateBN}
+      />
 
-      <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row gap-8 relative z-10">
-        {/* 💻 NAVEGAÇÃO LATERAL (EXCLUSIVA DESKTOP) */}
-        <aside className="hidden lg:flex flex-col w-64 bg-[#0d0d0f] border border-white/5 rounded-3xl p-4 h-fit sticky top-24 gap-2">
-          <div className="px-3 py-2 mb-4 border-b border-white/5 flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-[#D4AF37]/20 flex items-center justify-center text-[#D4AF37] font-bold text-xs">
-              CS
-            </div>
-            <span className="font-black tracking-wider text-sm">
-              SHAREHOLDERS
-            </span>
-          </div>
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`flex items-center gap-3 w-full px-4 py-3.5 rounded-xl text-xs font-bold tracking-wide uppercase transition-all duration-200 cursor-pointer ${
-                  isActive
-                    ? "bg-[#D4AF37] text-black shadow-[0_4px_20px_rgba(212,175,55,0.25)]"
-                    : "text-white/60 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <Icon size={18} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </aside>
+      {/* BANNER DE FEEDBACK ON-CHAIN */}
+      <AdminFeedbackBanner
+        feedback={feedback}
+        onClose={() => setFeedback(null)}
+      />
 
-        {/* CONTAINER PRINCIPAL DE CONTEÚDO */}
-        <section className="flex-1 min-w-0 space-y-6">
-          {/* HEADER PRINCIPAL */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0d0d0f]/60 p-6 rounded-3xl border border-white/5 backdrop-blur-md">
-            <div>
-              <h1 className="text-2xl md:text-3xl font-black tracking-tighter">
-                Painel de <span className="text-[#D4AF37]">Shareholders</span>
-              </h1>
-              <p className="text-xs text-white/40 mt-1">
-                Gestão de Selos de Compromisso (CS) & Distribuição de Dividendos
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-[#D4AF37]/10 border border-[#D4AF37]/20 rounded-full">
-                <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                <span className="text-[9px] font-mono text-[#D4AF37] uppercase font-bold">
-                  Protocol CS v2.0
-                </span>
-              </div>
-              <ConnectButton />
-            </div>
-          </div>
+      {/* PAINÉIS MODULARIZADOS DE ADMINISTRAÇÃO */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-8">
+        <TreasuryVaultPanel
+          treasuryAddress={treasuryAddress}
+          usdtAddress={usdtAddress}
+          eusdAddress={eusdAddress}
+          ecoinAddress={ecoinAddress}
+          treasuryUSDTBN={treasuryUSDTBN}
+          treasuryEUSDBN={treasuryEUSDBN}
+          treasuryECOINBN={treasuryECOINBN}
+          busyAction={busyAction}
+          onFeedback={setFeedback}
+          executeTx={executeTx}
+        />
 
-          {/* 📱 GRADE DE ÍCONES PARA DISPOSITIVOS MÓVEIS (REDIRECIONAMENTO POR LINK) */}
-          <div className="grid lg:hidden grid-cols-2 gap-3 sm:gap-4">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  className="flex flex-col items-center justify-center p-6 sm:p-8 bg-[#0d0d0f]/80 hover:bg-white/5 border border-white/10 hover:border-[#D4AF37]/40 rounded-3xl transition-all duration-300 active:scale-95 text-center group"
-                >
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/5 group-hover:bg-[#D4AF37]/10 flex items-center justify-center mb-3 text-[#D4AF37] transition-all duration-300">
-                    <Icon
-                      size={26}
-                      className="group-hover:scale-110 transition-transform"
-                    />
-                  </div>
-                  <span className="text-xs font-black tracking-wider text-white/90 uppercase group-hover:text-[#D4AF37]">
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
+        <SecurityControlsPanel
+          treasuryAddress={treasuryAddress}
+          dailyLimitBN={0n}
+          withdrawnTodayBN={0n}
+          busyAction={busyAction}
+          onFeedback={setFeedback}
+          executeTx={executeTx}
+        />
 
-          {/* 💻 RENDERING CONDICIONAL DAS ABAS (MANTIDO EM DESKTOP) */}
-          <div className="hidden lg:block">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-6"
-              >
-                {/* TAB 1: SHAREHOLDERS / PARTICIPAÇÃO */}
-                {activeTab === "shareholders" && (
-                  <MiningTab setActiveTab={setActiveTab} />
-                )}
+        <MiningRewardsPanel
+          miningStakingAddress={miningStakingAddress}
+          usdtAddress={usdtAddress}
+          eusdAddress={eusdAddress}
+          rewardUSDTBN={rewardUSDTBN}
+          rewardEUSDBN={rewardEUSDBN}
+          busyAction={busyAction}
+          onFeedback={setFeedback}
+          executeTx={executeTx}
+        />
 
-                {/* TAB 2: DIVIDENDOS / RECOMPENSAS */}
-                {activeTab === "recompensas" && (
-                  <RecompensasTab
-                    pendingUSDT={pendingUSDT}
-                    pendingEUSD={pendingEUSD}
-                    totalRewardsUSD={totalRewardsUSD}
-                    withdrawFeeUSD={withdrawFeeUSD}
-                    withdrawNetUSD={withdrawNetUSD}
-                    claimTxState={claimTx.state}
-                    onClaim={handleClaimRewards}
-                  />
-                )}
+        <EcGasEnginePanel
+          ecGasSaleAddress={ecGasSaleAddress}
+          gasRateBN={gasRateBN}
+          busyAction={busyAction}
+          onFeedback={setFeedback}
+          executeTx={executeTx}
+        />
 
-                {/* TAB 3: STAKING */}
-                {activeTab === "stake" && <StakeTab />}
+        <DepositTokenControlsPanel
+          ecGasSaleAddress={ecGasSaleAddress}
+          usdtEnabled={usdtEnabled}
+          eusdEnabled={eusdEnabled}
+          busyAction={busyAction}
+          executeTx={executeTx}
+        />
 
-                {/* TAB 4: SELO DE COMPROMISSO (CS) */}
-                {activeTab === "cs_vault" && <CommitmentSealTab />}
+        <AuthorizedInjectorsPanel
+          miningStakingAddress={miningStakingAddress}
+          busyAction={busyAction}
+          onFeedback={setFeedback}
+          executeTx={executeTx}
+        />
 
-                {/* TAB 5: ANALYTICS */}
-                {activeTab === "analytics" && (
-                  <AnalyticsTab
-                    stats={stats}
-                    pendingUSDT={pendingUSDT}
-                    pendingEUSD={pendingEUSD}
-                    usedCapacity={usedCapacity}
-                    maxCapacity={maxCapacity}
-                    overflow={overflow}
-                  />
-                )}
-
-                {/* TAB 6: HISTÓRICO */}
-                {activeTab === "historico" && (
-                  <div className="bg-[#0d0d0f] border border-white/5 rounded-3xl p-6">
-                    <MiningHistoryPanel />
-                  </div>
-                )}
-
-                {/* TAB 7: PORTFOLIO DE CAPACIDADE CS */}
-                {activeTab === "portfolio" && (
-                  <div className="bg-[#0d0d0f] border border-white/5 rounded-3xl p-6">
-                    <GasCapacityPanel
-                      gasBalance={csBalance}
-                      maxCapacity={maxCapacity}
-                      usedCapacity={usedCapacity}
-                      remainingCapacity={remainingCapacity}
-                      willMine={simulatedWillMine}
-                      stakeActive={stakeActive}
-                    />
-                  </div>
-                )}
-
-                {/* TAB 8: CONFIGURAÇÕES */}
-                {activeTab === "config" && (
-                  <div className="space-y-6">
-                    <TeamLeaderCTA />
-                    <SimulatorRedirectCard />
-                    <ProfitSimulatorCard />
-                    <ReferralCodePanel />
-                    {isOwner && (
-                      <div className="bg-[#0d0d0f] border border-white/5 rounded-3xl p-6">
-                        <AdminPage />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <SmartPoolsCTA />
-          <SocialFooter />
-          <ReferralModal />
-        </section>
+        <ProtocolStatusPanel
+          treasuryAddress={treasuryAddress}
+          miningStakingAddress={miningStakingAddress}
+          ecGasSaleAddress={ecGasSaleAddress}
+          usdtAddress={usdtAddress}
+          eusdAddress={eusdAddress}
+          busyAction={busyAction}
+        />
       </div>
-    </main>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
+// src/lib/abis/eDollarMining/miningStakingAdminAbi.ts
 export const miningStakingAdminAbi = [
-
   {
     name: "totalStaked",
     type: "function",
@@ -7,7 +7,6 @@ export const miningStakingAdminAbi = [
     inputs: [],
     outputs: [{ type: "uint256" }],
   },
-
   {
     name: "rewardBufferUSDT",
     type: "function",
@@ -15,7 +14,6 @@ export const miningStakingAdminAbi = [
     inputs: [],
     outputs: [{ type: "uint256" }],
   },
-
   {
     name: "rewardBufferEUSD",
     type: "function",
@@ -23,7 +21,6 @@ export const miningStakingAdminAbi = [
     inputs: [],
     outputs: [{ type: "uint256" }],
   },
-
   {
     name: "streamRate",
     type: "function",
@@ -31,7 +28,6 @@ export const miningStakingAdminAbi = [
     inputs: [],
     outputs: [{ type: "uint256" }],
   },
-
   {
     name: "authorizedInjectors",
     type: "function",
@@ -39,18 +35,16 @@ export const miningStakingAdminAbi = [
     inputs: [{ name: "injector", type: "address" }],
     outputs: [{ type: "bool" }],
   },
-
   {
     name: "setAuthorizedInjector",
     type: "function",
     stateMutability: "nonpayable",
     inputs: [
       { name: "injector", type: "address" },
-      { name: "allowed", type: "bool" }
+      { name: "allowed", type: "bool" },
     ],
     outputs: [],
   },
-
   {
     name: "injectUSDT",
     type: "function",
@@ -58,7 +52,6 @@ export const miningStakingAdminAbi = [
     inputs: [{ name: "amount", type: "uint256" }],
     outputs: [],
   },
-
   {
     name: "injectEUSD",
     type: "function",
@@ -66,7 +59,6 @@ export const miningStakingAdminAbi = [
     inputs: [{ name: "amount", type: "uint256" }],
     outputs: [],
   },
-
   {
     name: "withdrawExcess",
     type: "function",
@@ -74,7 +66,6 @@ export const miningStakingAdminAbi = [
     inputs: [{ name: "to", type: "address" }],
     outputs: [],
   },
-
   {
     name: "emergencyWithdraw",
     type: "function",
@@ -82,20 +73,15 @@ export const miningStakingAdminAbi = [
     inputs: [
       { name: "token", type: "address" },
       { name: "to", type: "address" },
-      { name: "amount", type: "uint256" }
+      { name: "amount", type: "uint256" },
     ],
     outputs: [],
   },
   {
-  type: "function",
-  name: "owner",
-  stateMutability: "view",
-  inputs: [],
-  outputs: [
-    {
-      type: "address"
-    }
-  ]
-}
-
-];
+    type: "function",
+    name: "owner",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
+  },
+] as const;
