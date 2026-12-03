@@ -7,6 +7,7 @@ import { bsc } from "wagmi/chains";
 import { parseUnits, isAddress, erc20Abi } from "viem";
 import {
   treasuryAbi,
+  NATIVE_BNB_ADDRESS,
   StablecoinTokenSymbol,
   formatTokenAmount,
   sanitizeDecimalInput,
@@ -24,6 +25,8 @@ type TreasuryVaultPanelProps = {
   treasuryUSDTBN: bigint;
   treasuryEUSDBN: bigint;
   treasuryECOINBN: bigint;
+  treasuryBNBBN?: bigint;
+  isTreasuryOwner?: boolean;
   busyAction: string | null;
   onFeedback: (fb: AdminFeedbackState) => void;
   executeTx: ExecuteTxFn;
@@ -37,6 +40,8 @@ export function TreasuryVaultPanel({
   treasuryUSDTBN,
   treasuryEUSDBN,
   treasuryECOINBN,
+  treasuryBNBBN = 0n,
+  isTreasuryOwner = true,
   busyAction,
   onFeedback,
   executeTx,
@@ -48,18 +53,40 @@ export function TreasuryVaultPanel({
   const [amount, setAmount] = useState("");
   const [wallet, setWallet] = useState("");
 
-  const tokenAddress =
+  const isNativeBNB = token === "BNB";
+
+  const tokenAddress: `0x${string}` =
     token === "USDT"
       ? usdtAddress
       : token === "EUSD"
       ? eusdAddress
-      : ecoinAddress;
+      : token === "ECOIN"
+      ? ecoinAddress
+      : NATIVE_BNB_ADDRESS;
+
+  const availableBalanceBN =
+    token === "USDT"
+      ? treasuryUSDTBN
+      : token === "EUSD"
+      ? treasuryEUSDBN
+      : token === "ECOIN"
+      ? treasuryECOINBN
+      : treasuryBNBBN;
 
   const usdtRowStr = formatTokenAmount(treasuryUSDTBN, 2, 4);
   const eusdRowStr = formatTokenAmount(treasuryEUSDBN, 2, 4);
   const ecoinRowStr = formatTokenAmount(treasuryECOINBN, 2, 4);
+  const bnbRowStr = formatTokenAmount(treasuryBNBBN, 4, 6);
 
   async function handleApproveToken() {
+    if (isNativeBNB) {
+      onFeedback({
+        type: "error",
+        message: "BNB nativo não requer aprovação ERC-20.",
+      });
+      return;
+    }
+
     const cleanAmount = sanitizeDecimalInput(amount);
     if (!cleanAmount) {
       onFeedback({
@@ -95,9 +122,26 @@ export function TreasuryVaultPanel({
 
     const parsed = parseUnits(cleanAmount, 18);
 
+    if (isNativeBNB) {
+      await executeTx(
+        "depositTreasury",
+        `Depósito de ${cleanAmount} BNB no Treasury concluído.`,
+        () =>
+          writeContractAsync({
+            address: treasuryAddress,
+            abi: treasuryAbi,
+            functionName: "depositBNB",
+            value: parsed,
+            chainId: bsc.id,
+          }),
+        () => setAmount("")
+      );
+      return;
+    }
+
     await executeTx(
       "depositTreasury",
-      `Depósito de ${cleanAmount} ${token} no Treasury concluído.`,
+      `Depósito administrativo de ${cleanAmount} ${token} concluído.`,
       async () => {
         const approveHash = await writeContractAsync({
           address: tokenAddress,
@@ -111,10 +155,11 @@ export function TreasuryVaultPanel({
           await publicClient.waitForTransactionReceipt({ hash: approveHash });
         }
 
+        // Usa depositAdmin (onlyOwner) para evitar revert em authorizedCallers
         return writeContractAsync({
           address: treasuryAddress,
           abi: treasuryAbi,
-          functionName: "deposit",
+          functionName: "depositAdmin",
           args: [tokenAddress, parsed],
           chainId: bsc.id,
         });
@@ -124,6 +169,15 @@ export function TreasuryVaultPanel({
   }
 
   async function handleWithdrawTreasury() {
+    if (!isTreasuryOwner) {
+      onFeedback({
+        type: "error",
+        message:
+          "Carteira conectada não é o Owner do TreasuryVaultUpgradeable.",
+      });
+      return;
+    }
+
     const cleanAmount = sanitizeDecimalInput(amount);
     const target = wallet.trim();
 
@@ -142,6 +196,43 @@ export function TreasuryVaultPanel({
       return;
     }
 
+    const parsedAmount = parseUnits(cleanAmount, 18);
+
+    if (parsedAmount > availableBalanceBN) {
+      onFeedback({
+        type: "error",
+        message: `Saldo insuficiente no Treasury (${formatTokenAmount(
+          availableBalanceBN,
+          2,
+          6
+        )} ${token} disponível).`,
+      });
+      return;
+    }
+
+    if (isNativeBNB) {
+      await executeTx(
+        "withdrawTreasury",
+        `Saque de ${cleanAmount} BNB enviado para ${target.slice(
+          0,
+          6
+        )}...${target.slice(-4)}.`,
+        () =>
+          writeContractAsync({
+            address: treasuryAddress,
+            abi: treasuryAbi,
+            functionName: "withdrawBNB",
+            args: [parsedAmount, target as `0x${string}`],
+            chainId: bsc.id,
+          }),
+        () => {
+          setAmount("");
+          setWallet("");
+        }
+      );
+      return;
+    }
+
     await executeTx(
       "withdrawTreasury",
       `Saque de ${cleanAmount} ${token} enviado para ${target.slice(
@@ -153,7 +244,8 @@ export function TreasuryVaultPanel({
           address: treasuryAddress,
           abi: treasuryAbi,
           functionName: "withdraw",
-          args: [tokenAddress, target, parseUnits(cleanAmount, 18)],
+          // ORDEM EXATA DO CONTRATO TreasuryVaultUpgradeable: (token, amount, to)
+          args: [tokenAddress, parsedAmount, target as `0x${string}`],
           chainId: bsc.id,
         }),
       () => {
@@ -166,7 +258,7 @@ export function TreasuryVaultPanel({
   return (
     <AdminCard
       title="Treasury Vault"
-      subtitle="Gestão multi-ativo (USDT, EUSD e ECOIN)"
+      subtitle="Gestão multi-ativo (USDT, EUSD, ECOIN e BNB)"
       icon={Wallet}
     >
       <div className="space-y-4">
@@ -207,6 +299,18 @@ export function TreasuryVaultPanel({
               {ecoinRowStr} <span className="whitespace-nowrap">ECOIN</span>
             </span>
           </div>
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
+            <span className="min-w-0 flex-1 text-[11px] sm:text-xs text-white/50 truncate">
+              Saldo BNB:
+            </span>
+            <span
+              className={`shrink-0 ${getRowMetricSize(
+                bnbRowStr
+              )} text-amber-300 font-bold tabular-nums whitespace-nowrap`}
+            >
+              {bnbRowStr} <span className="whitespace-nowrap">BNB</span>
+            </span>
+          </div>
         </div>
 
         <select
@@ -217,6 +321,7 @@ export function TreasuryVaultPanel({
           <option value="USDT">USDT</option>
           <option value="EUSD">EUSD</option>
           <option value="ECOIN">ECOIN</option>
+          <option value="BNB">BNB (Nativo)</option>
         </select>
 
         <input
@@ -238,12 +343,14 @@ export function TreasuryVaultPanel({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
           <button
             type="button"
-            disabled={busyAction !== null}
+            disabled={busyAction !== null || isNativeBNB}
             onClick={handleApproveToken}
             className="bg-blue-500 hover:bg-blue-400 text-black font-black py-3.5 px-3 rounded-2xl text-[11px] sm:text-xs uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
           >
             {busyAction === "approveTreasuryToken"
               ? "A Aprovar..."
+              : isNativeBNB
+              ? "BNB N/A"
               : `Approve ${token}`}
           </button>
 
@@ -255,13 +362,15 @@ export function TreasuryVaultPanel({
           >
             {busyAction === "depositTreasury"
               ? "A Depositar..."
-              : `Approve & Deposit`}
+              : isNativeBNB
+              ? "Deposit BNB"
+              : "Approve & Deposit"}
           </button>
         </div>
 
         <button
           type="button"
-          disabled={busyAction !== null}
+          disabled={busyAction !== null || !isTreasuryOwner}
           onClick={handleWithdrawTreasury}
           className="w-full bg-red-500 hover:bg-red-400 text-black font-black py-3.5 px-4 rounded-2xl text-[11px] sm:text-xs uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
         >

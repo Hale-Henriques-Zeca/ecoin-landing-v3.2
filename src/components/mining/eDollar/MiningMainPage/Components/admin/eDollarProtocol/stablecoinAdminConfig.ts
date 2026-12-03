@@ -1,24 +1,100 @@
 import { formatUnits } from "viem";
+import { CONTRACTS } from "@/lib/contracts/contracts";
 
 export const PRIMARY_ADMIN_WALLET =
-  "0x503de6d52bcC6C329345f6Fbc77610B1F5b39283".toLowerCase();
+  CONTRACTS.MINING_OWNER.toLowerCase();
 
-/* ================= ABIs AUXILIARES & TREASURY ================= */
+export const NATIVE_BNB_ADDRESS =
+  "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE" as `0x${string}`;
+
+/* ================= ABI OFICIAL — TreasuryVaultUpgradeable ================= */
 
 export const treasuryAbi = [
   {
-    name: "deposit",
     type: "function",
+    name: "NATIVE_BNB",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+  },
+  {
+    type: "function",
+    name: "owner",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+  },
+  {
+    type: "function",
+    name: "authorizedSpenders",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ name: "", type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "authorizedCallers",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ name: "", type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "protocolContributions",
+    stateMutability: "view",
+    inputs: [
+      { name: "", type: "address" },
+      { name: "", type: "address" },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "protocolContributionOf",
+    stateMutability: "view",
+    inputs: [
+      { name: "protocol", type: "address" },
+      { name: "token", type: "address" },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "bnbBalance",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "setAuthorizedSpender",
     stateMutability: "nonpayable",
     inputs: [
-      { name: "token", type: "address" },
-      { name: "amount", type: "uint256" },
+      { name: "spender", type: "address" },
+      { name: "allowed", type: "bool" },
     ],
     outputs: [],
   },
   {
-    name: "withdraw",
     type: "function",
+    name: "setAuthorizedCaller",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "caller", type: "address" },
+      { name: "allowed", type: "bool" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "transferToken",
     stateMutability: "nonpayable",
     inputs: [
       { name: "token", type: "address" },
@@ -28,31 +104,72 @@ export const treasuryAbi = [
     outputs: [],
   },
   {
-    name: "balanceOf",
     type: "function",
-    stateMutability: "view",
-    inputs: [{ name: "token", type: "address" }],
-    outputs: [{ type: "uint256" }],
-  },
-  {
-    name: "dailyWithdrawLimit",
-    type: "function",
-    stateMutability: "view",
-    inputs: [],
-    outputs: [{ type: "uint256" }],
-  },
-  {
-    name: "withdrawnToday",
-    type: "function",
-    stateMutability: "view",
-    inputs: [],
-    outputs: [{ type: "uint256" }],
-  },
-  {
-    name: "setDailyWithdrawLimit",
-    type: "function",
+    name: "transferBNB",
     stateMutability: "nonpayable",
-    inputs: [{ name: "limit", type: "uint256" }],
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "deposit",
+    stateMutability: "payable",
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "depositAdmin",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "depositBNB",
+    stateMutability: "payable",
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "withdraw",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "amount", type: "uint256" },
+      { name: "to", type: "address" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "withdrawBNB",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "amount", type: "uint256" },
+      { name: "to", type: "address" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "withdrawMax",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "to", type: "address" },
+      { name: "maxAmount", type: "uint256" },
+    ],
     outputs: [],
   },
 ] as const;
@@ -93,7 +210,7 @@ export const ecGasStatusViewAbi = [
 
 /* ================= TIPOS PARTILHADOS ================= */
 
-export type StablecoinTokenSymbol = "USDT" | "EUSD" | "ECOIN";
+export type StablecoinTokenSymbol = "USDT" | "EUSD" | "ECOIN" | "BNB";
 
 export type AdminFeedbackState = {
   type: "success" | "error";
@@ -152,6 +269,9 @@ export function extractErrorMessage(err: unknown): string {
 
   if (msg.toLowerCase().includes("user rejected")) {
     return "Transação cancelada pelo utilizador na carteira.";
+  }
+  if (msg.toLowerCase().includes("caller is not the owner")) {
+    return "Apenas a carteira Owner do contrato pode executar esta operação.";
   }
   return msg.length > 180 ? `${msg.slice(0, 180)}...` : msg;
 }

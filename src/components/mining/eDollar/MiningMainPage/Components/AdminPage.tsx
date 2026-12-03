@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import {
   useAccount,
   useDisconnect,
-  useReadContract,
+  useReadContracts,
   usePublicClient,
   useSwitchChain,
 } from "wagmi";
@@ -51,148 +51,175 @@ export default function AdminPage() {
   const ecoinAddress = CONTRACTS.ECOIN as `0x${string}`;
 
   const isCorrectChain = chain?.id === bsc.id;
+  const enabledQuery = isConnected && isCorrectChain;
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [feedback, setFeedback] = useState<AdminFeedbackState>(null);
 
-  /* ================= VERIFICAÇÃO DE PERMISSÃO ON-CHAIN ================= */
+  /* ================= LEITURAS MULTICALL ON-CHAIN ================= */
 
-  const { data: contractOwner, isLoading: isLoadingOwner } = useReadContract({
-    address: miningStakingAddress,
-    abi: stakingAccessCheckAbi,
-    functionName: "owner",
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, retry: false },
-  });
-
-  const { data: isCurrentAddressInjector } = useReadContract({
-    address: miningStakingAddress,
-    abi: stakingAccessCheckAbi,
-    functionName: "authorizedInjectors",
-    args: address ? [address] : undefined,
-    chainId: bsc.id,
-    query: {
-      enabled: Boolean(isConnected && isCorrectChain && address),
-      retry: false,
+  const baseReads = [
+    // [0] Mining Staking Owner
+    {
+      address: miningStakingAddress,
+      abi: stakingAccessCheckAbi,
+      functionName: "owner",
+      chainId: bsc.id,
     },
-  });
-
-  /* ================= LEITURAS TREASURY ================= */
-
-  const { data: treasuryUSDT, refetch: refetchTreasuryUSDT } = useReadContract({
-    address: treasuryAddress,
-    abi: treasuryAbi,
-    functionName: "balanceOf",
-    args: [usdtAddress],
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, refetchInterval: 15_000 },
-  });
-
-  const { data: treasuryEUSD, refetch: refetchTreasuryEUSD } = useReadContract({
-    address: treasuryAddress,
-    abi: treasuryAbi,
-    functionName: "balanceOf",
-    args: [eusdAddress],
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, refetchInterval: 15_000 },
-  });
-
-  const { data: treasuryECOIN, refetch: refetchTreasuryECOIN } =
-    useReadContract({
+    // [1] Treasury Vault Owner
+    {
+      address: treasuryAddress,
+      abi: treasuryAbi,
+      functionName: "owner",
+      chainId: bsc.id,
+    },
+    // [2] Treasury USDT Balance
+    {
+      address: treasuryAddress,
+      abi: treasuryAbi,
+      functionName: "balanceOf",
+      args: [usdtAddress],
+      chainId: bsc.id,
+    },
+    // [3] Treasury EUSD Balance
+    {
+      address: treasuryAddress,
+      abi: treasuryAbi,
+      functionName: "balanceOf",
+      args: [eusdAddress],
+      chainId: bsc.id,
+    },
+    // [4] Treasury ECOIN Balance
+    {
       address: treasuryAddress,
       abi: treasuryAbi,
       functionName: "balanceOf",
       args: [ecoinAddress],
       chainId: bsc.id,
-      query: {
-        enabled: isConnected && isCorrectChain,
-        refetchInterval: 15_000,
-      },
-    });
-
-  const { data: dailyWithdrawLimit, refetch: refetchDailyLimit } =
-    useReadContract({
+    },
+    // [5] Treasury Native BNB Balance
+    {
       address: treasuryAddress,
       abi: treasuryAbi,
-      functionName: "dailyWithdrawLimit",
+      functionName: "bnbBalance",
       chainId: bsc.id,
-      query: { enabled: isConnected && isCorrectChain },
-    });
-
-  const { data: withdrawnToday, refetch: refetchWithdrawnToday } =
-    useReadContract({
-      address: treasuryAddress,
-      abi: treasuryAbi,
-      functionName: "withdrawnToday",
+    },
+    // [6] Mining Total Staked
+    {
+      address: miningStakingAddress,
+      abi: miningStakingAdminAbi,
+      functionName: "totalStaked",
       chainId: bsc.id,
-      query: { enabled: isConnected && isCorrectChain, refetchInterval: 15_000 },
-    });
+    },
+    // [7] Mining USDT Reward Buffer
+    {
+      address: miningStakingAddress,
+      abi: miningStakingAdminAbi,
+      functionName: "rewardBufferUSDT",
+      chainId: bsc.id,
+    },
+    // [8] Mining EUSD Reward Buffer
+    {
+      address: miningStakingAddress,
+      abi: miningStakingAdminAbi,
+      functionName: "rewardBufferEUSD",
+      chainId: bsc.id,
+    },
+    // [9] ecGas Rate
+    {
+      address: ecGasSaleAddress,
+      abi: eDollarEcGasSaleAbi,
+      functionName: "rate",
+      chainId: bsc.id,
+    },
+    // [10] ecGas USDT Enabled
+    {
+      address: ecGasSaleAddress,
+      abi: ecGasStatusViewAbi,
+      functionName: "usdtEnabled",
+      chainId: bsc.id,
+    },
+    // [11] ecGas EUSD Enabled
+    {
+      address: ecGasSaleAddress,
+      abi: ecGasStatusViewAbi,
+      functionName: "eusdEnabled",
+      chainId: bsc.id,
+    },
+  ] as const;
 
-  /* ================= LEITURAS MINING ================= */
+  const userReads = address
+    ? ([
+        // [12] Mining Authorized Injector
+        {
+          address: miningStakingAddress,
+          abi: stakingAccessCheckAbi,
+          functionName: "authorizedInjectors",
+          args: [address],
+          chainId: bsc.id,
+        },
+        // [13] Treasury Authorized Spender
+        {
+          address: treasuryAddress,
+          abi: treasuryAbi,
+          functionName: "authorizedSpenders",
+          args: [address],
+          chainId: bsc.id,
+        },
+      ] as const)
+    : ([] as const);
 
-  const { data: totalStaked, refetch: refetchTotalStaked } = useReadContract({
-    address: miningStakingAddress,
-    abi: miningStakingAdminAbi,
-    functionName: "totalStaked",
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, refetchInterval: 15_000 },
-  });
-
-  const { data: rewardUSDT, refetch: refetchRewardUSDT } = useReadContract({
-    address: miningStakingAddress,
-    abi: miningStakingAdminAbi,
-    functionName: "rewardBufferUSDT",
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, refetchInterval: 15_000 },
-  });
-
-  const { data: rewardEUSD, refetch: refetchRewardEUSD } = useReadContract({
-    address: miningStakingAddress,
-    abi: miningStakingAdminAbi,
-    functionName: "rewardBufferEUSD",
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, refetchInterval: 15_000 },
-  });
-
-  /* ================= LEITURAS ECGAS ================= */
-
-  const { data: gasRate, refetch: refetchGasRate } = useReadContract({
-    address: ecGasSaleAddress,
-    abi: eDollarEcGasSaleAbi,
-    functionName: "rate",
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain },
-  });
-
-  const { data: usdtEnabled, refetch: refetchUsdtEnabled } = useReadContract({
-    address: ecGasSaleAddress,
-    abi: ecGasStatusViewAbi,
-    functionName: "usdtEnabled",
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, retry: false },
-  });
-
-  const { data: eusdEnabled, refetch: refetchEusdEnabled } = useReadContract({
-    address: ecGasSaleAddress,
-    abi: ecGasStatusViewAbi,
-    functionName: "eusdEnabled",
-    chainId: bsc.id,
-    query: { enabled: isConnected && isCorrectChain, retry: false },
+  const {
+    data: reads,
+    isLoading: isLoadingReads,
+    refetch: refetchAllReads,
+  } = useReadContracts({
+    contracts: [...baseReads, ...userReads],
+    query: {
+      enabled: enabledQuery,
+      refetchInterval: 15_000,
+    },
   });
 
   /* ================= CONTROLE DE ACESSO ON-CHAIN ================= */
 
   const normalizedUser = address?.toLowerCase();
-  const normalizedOwner = (contractOwner as string | undefined)?.toLowerCase();
+  const stakingOwner =
+    reads?.[0]?.status === "success"
+      ? String(reads[0].result).toLowerCase()
+      : "";
+  const treasuryOwner =
+    reads?.[1]?.status === "success"
+      ? String(reads[1].result).toLowerCase()
+      : "";
+
+  const isCurrentAddressInjector =
+    address && reads?.[12]?.status === "success"
+      ? Boolean(reads[12].result)
+      : false;
+  const isCurrentAddressSpender =
+    address && reads?.[13]?.status === "success"
+      ? Boolean(reads[13].result)
+      : false;
+
+  const isTreasuryOwner = Boolean(
+    isConnected &&
+      normalizedUser &&
+      (normalizedUser === treasuryOwner ||
+        normalizedUser === PRIMARY_ADMIN_WALLET)
+  );
 
   const isOwner = Boolean(
     isConnected &&
       normalizedUser &&
-      (normalizedUser === normalizedOwner ||
+      (normalizedUser === stakingOwner ||
+        normalizedUser === treasuryOwner ||
         normalizedUser === PRIMARY_ADMIN_WALLET)
   );
-  const isAuthorizedOperator = isOwner || Boolean(isCurrentAddressInjector);
+
+  const isAuthorizedOperator =
+    isOwner || isCurrentAddressInjector || isCurrentAddressSpender;
 
   /* ================= SYNC & EXECUTOR CENTRAL DE TRANSAÇÕES ================= */
 
@@ -200,17 +227,7 @@ export default function AdminPage() {
     setIsRefreshing(true);
     try {
       await Promise.all([
-        refetchTreasuryUSDT(),
-        refetchTreasuryEUSD(),
-        refetchTreasuryECOIN(),
-        refetchDailyLimit(),
-        refetchWithdrawnToday(),
-        refetchTotalStaked(),
-        refetchRewardUSDT(),
-        refetchRewardEUSD(),
-        refetchGasRate(),
-        refetchUsdtEnabled(),
-        refetchEusdEnabled(),
+        refetchAllReads(),
         queryClient.invalidateQueries(),
       ]);
     } finally {
@@ -253,13 +270,13 @@ export default function AdminPage() {
   if (
     !isConnected ||
     !isCorrectChain ||
-    (!isLoadingOwner && !isAuthorizedOperator)
+    (!isLoadingReads && !isAuthorizedOperator)
   ) {
     return (
       <AdminAccessGuard
         isConnected={isConnected}
         isCorrectChain={isCorrectChain}
-        isCheckingPermission={isLoadingOwner}
+        isCheckingPermission={isLoadingReads}
         isAuthorizedOperator={isAuthorizedOperator}
         address={address}
         onSwitchChain={() => switchChain?.({ chainId: bsc.id })}
@@ -270,22 +287,34 @@ export default function AdminPage() {
 
   /* ================= VALORES NORMALIZADOS ================= */
 
-  const treasuryUSDTBN = (treasuryUSDT as bigint | undefined) ?? 0n;
-  const treasuryEUSDBN = (treasuryEUSD as bigint | undefined) ?? 0n;
-  const treasuryECOINBN = (treasuryECOIN as bigint | undefined) ?? 0n;
-  const dailyLimitBN = (dailyWithdrawLimit as bigint | undefined) ?? 0n;
-  const withdrawnTodayBN = (withdrawnToday as bigint | undefined) ?? 0n;
-  const totalStakedBN = (totalStaked as bigint | undefined) ?? 0n;
-  const rewardUSDTBN = (rewardUSDT as bigint | undefined) ?? 0n;
-  const rewardEUSDBN = (rewardEUSD as bigint | undefined) ?? 0n;
-  const gasRateBN = (gasRate as bigint | undefined) ?? 0n;
+  const treasuryUSDTBN =
+    reads?.[2]?.status === "success" ? (reads[2].result as bigint) : 0n;
+  const treasuryEUSDBN =
+    reads?.[3]?.status === "success" ? (reads[3].result as bigint) : 0n;
+  const treasuryECOINBN =
+    reads?.[4]?.status === "success" ? (reads[4].result as bigint) : 0n;
+  const treasuryBNBBN =
+    reads?.[5]?.status === "success" ? (reads[5].result as bigint) : 0n;
+  const totalStakedBN =
+    reads?.[6]?.status === "success" ? (reads[6].result as bigint) : 0n;
+  const rewardUSDTBN =
+    reads?.[7]?.status === "success" ? (reads[7].result as bigint) : 0n;
+  const rewardEUSDBN =
+    reads?.[8]?.status === "success" ? (reads[8].result as bigint) : 0n;
+  const gasRateBN =
+    reads?.[9]?.status === "success" ? (reads[9].result as bigint) : 0n;
+
+  const usdtEnabled =
+    reads?.[10]?.status === "success" ? Boolean(reads[10].result) : undefined;
+  const eusdEnabled =
+    reads?.[11]?.status === "success" ? Boolean(reads[11].result) : undefined;
 
   return (
     <div className="w-full space-y-6 sm:space-y-8 overflow-x-hidden">
       {/* CABEÇALHO & KPIs GLOBAIS */}
       <StablecoinHeaderAndMetrics
         isOwner={isOwner}
-        isCurrentAddressInjector={Boolean(isCurrentAddressInjector)}
+        isCurrentAddressInjector={isCurrentAddressInjector}
         isRefreshing={isRefreshing}
         onSyncAll={syncAllReads}
         treasuryUSDTBN={treasuryUSDTBN}
@@ -311,6 +340,8 @@ export default function AdminPage() {
           treasuryUSDTBN={treasuryUSDTBN}
           treasuryEUSDBN={treasuryEUSDBN}
           treasuryECOINBN={treasuryECOINBN}
+          treasuryBNBBN={treasuryBNBBN}
+          isTreasuryOwner={isTreasuryOwner}
           busyAction={busyAction}
           onFeedback={setFeedback}
           executeTx={executeTx}
@@ -318,8 +349,7 @@ export default function AdminPage() {
 
         <SecurityControlsPanel
           treasuryAddress={treasuryAddress}
-          dailyLimitBN={dailyLimitBN}
-          withdrawnTodayBN={withdrawnTodayBN}
+          isTreasuryOwner={isTreasuryOwner}
           busyAction={busyAction}
           onFeedback={setFeedback}
           executeTx={executeTx}
@@ -346,12 +376,8 @@ export default function AdminPage() {
 
         <DepositTokenControlsPanel
           ecGasSaleAddress={ecGasSaleAddress}
-          usdtEnabled={
-            usdtEnabled !== undefined ? Boolean(usdtEnabled) : undefined
-          }
-          eusdEnabled={
-            eusdEnabled !== undefined ? Boolean(eusdEnabled) : undefined
-          }
+          usdtEnabled={usdtEnabled}
+          eusdEnabled={eusdEnabled}
           busyAction={busyAction}
           executeTx={executeTx}
         />
