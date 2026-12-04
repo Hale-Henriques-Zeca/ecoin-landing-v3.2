@@ -28,7 +28,7 @@ import {
 } from "@/components/mining/eCoin/MiningMainPage/Components/admin/AdminSharedUI";
 import { AdminHeaderAndMetrics } from "@/components/mining/eCoin/MiningMainPage/Components/admin/AdminHeaderAndMetrics";
 import { MiningRewardsPanel } from "@/components/mining/eCoin/MiningMainPage/Components/admin/MiningRewardsPanel";
-import { EcGasEnginePanel } from "@/components/mining/eCoin/MiningMainPage/Components/admin//EcGasEnginePanel";
+import { EcGasEnginePanel } from "@/components/mining/eCoin/MiningMainPage/Components/admin/EcGasEnginePanel";
 import { InjectorsAndCollectorPanel } from "@/components/mining/eCoin/MiningMainPage/Components/admin/InjectorsAndCollectorPanel";
 import { ExcessRecoveryPanel } from "@/components/mining/eCoin/MiningMainPage/Components/admin/ExcessRecoveryPanel";
 import { TreasuryVaultPanel } from "@/components/mining/eCoin/MiningMainPage/Components/admin/TreasuryVaultPanel";
@@ -204,7 +204,17 @@ export default function AdminPage() {
       query: { enabled: isConnected && isCorrectChain },
     });
 
-  /* ================= LEITURAS TREASURY (eCoin) ================= */
+  /* ================= LEITURAS TREASURY (TreasuryVaultUpgradeable) ================= */
+
+  const { data: treasuryOwner } = useReadContract({
+    address: treasuryAddress,
+    abi: treasuryAbi,
+    functionName: "owner",
+    chainId: bsc.id,
+    query: {
+      enabled: Boolean(isConnected && isCorrectChain && treasuryAddress),
+    },
+  });
 
   const { data: treasuryECOIN, refetch: refetchTreasuryBalance } =
     useReadContract({
@@ -221,36 +231,57 @@ export default function AdminPage() {
       },
     });
 
-  const { data: dailyWithdrawLimit, refetch: refetchDailyLimit } =
-    useReadContract({
-      address: treasuryAddress,
-      abi: treasuryAbi,
-      functionName: "dailyWithdrawLimit",
-      chainId: bsc.id,
-      query: { enabled: Boolean(isConnected && isCorrectChain && treasuryAddress) },
-    });
+  const { data: treasuryBNB, refetch: refetchTreasuryBNB } = useReadContract({
+    address: treasuryAddress,
+    abi: treasuryAbi,
+    functionName: "bnbBalance",
+    chainId: bsc.id,
+    query: {
+      enabled: Boolean(isConnected && isCorrectChain && treasuryAddress),
+      refetchInterval: 15_000,
+    },
+  });
 
-  const { data: withdrawnToday, refetch: refetchWithdrawnToday } =
-    useReadContract({
-      address: treasuryAddress,
-      abi: treasuryAbi,
-      functionName: "withdrawnToday",
-      chainId: bsc.id,
-      query: { enabled: Boolean(isConnected && isCorrectChain && treasuryAddress) },
-    });
+  const { data: isCurrentAddressSpender } = useReadContract({
+    address: treasuryAddress,
+    abi: treasuryAbi,
+    functionName: "authorizedSpenders",
+    args: address ? [address] : undefined,
+    chainId: bsc.id,
+    query: {
+      enabled: Boolean(
+        isConnected && isCorrectChain && treasuryAddress && address
+      ),
+    },
+  });
 
   /* ================= CONTROLE DE ACESSO ON-CHAIN ================= */
 
   const normalizedUser = address?.toLowerCase();
   const normalizedOwner = (contractOwner as string | undefined)?.toLowerCase();
+  const normalizedTreasuryOwner = (
+    treasuryOwner as string | undefined
+  )?.toLowerCase();
+
+  const isTreasuryOwner = Boolean(
+    isConnected &&
+      normalizedUser &&
+      (normalizedUser === normalizedTreasuryOwner ||
+        normalizedUser === PRIMARY_ADMIN_WALLET)
+  );
 
   const isOwner = Boolean(
     isConnected &&
       normalizedUser &&
       (normalizedUser === normalizedOwner ||
+        normalizedUser === normalizedTreasuryOwner ||
         normalizedUser === PRIMARY_ADMIN_WALLET)
   );
-  const isAuthorizedOperator = isOwner || Boolean(isCurrentAddressInjector);
+
+  const isAuthorizedOperator =
+    isOwner ||
+    Boolean(isCurrentAddressInjector) ||
+    Boolean(isCurrentAddressSpender);
 
   /* ================= SYNC & EXECUTOR CENTRAL DE TRANSAÇÕES ================= */
 
@@ -269,8 +300,7 @@ export default function AdminPage() {
         refetchGasMining(),
         refetchActivityRegistry(),
         refetchTreasuryBalance(),
-        refetchDailyLimit(),
-        refetchWithdrawnToday(),
+        refetchTreasuryBNB(),
         queryClient.invalidateQueries(),
       ]);
     } finally {
@@ -310,7 +340,11 @@ export default function AdminPage() {
 
   /* ================= BLOQUEIOS DE ACESSO ================= */
 
-  if (!isConnected || !isCorrectChain || (contractOwner !== undefined && !isAuthorizedOperator)) {
+  if (
+    !isConnected ||
+    !isCorrectChain ||
+    (contractOwner !== undefined && !isAuthorizedOperator)
+  ) {
     return (
       <AdminAccessGuard
         isConnected={isConnected}
@@ -333,10 +367,7 @@ export default function AdminPage() {
   const excessBN = contractBalBN > stakedBN ? contractBalBN - stakedBN : 0n;
 
   const treasuryBN = (treasuryECOIN as bigint | undefined) ?? 0n;
-  const dailyLimitBN = (dailyWithdrawLimit as bigint | undefined) ?? 0n;
-  const withdrawnTodayBN = (withdrawnToday as bigint | undefined) ?? 0n;
-  const remainingDailyBN =
-    dailyLimitBN > withdrawnTodayBN ? dailyLimitBN - withdrawnTodayBN : 0n;
+  const treasuryBNBBN = (treasuryBNB as bigint | undefined) ?? 0n;
 
   const streamSeconds =
     streamRateRaw && Number(streamRateRaw) > 0 ? Number(streamRateRaw) : 3600;
@@ -430,7 +461,8 @@ export default function AdminPage() {
             treasuryAddress={treasuryAddress}
             ecoinTokenAddress={ecoinTokenAddress}
             treasuryBN={treasuryBN}
-            remainingDailyBN={remainingDailyBN}
+            treasuryBNBBN={treasuryBNBBN}
+            isTreasuryOwner={isTreasuryOwner}
             busyAction={busyAction}
             onFeedback={setFeedback}
             executeTx={executeTx}
@@ -442,8 +474,7 @@ export default function AdminPage() {
           ecoinTokenAddress={ecoinTokenAddress}
           stakingAddress={stakingAddress}
           gasSaleAddress={gasSaleAddress}
-          dailyLimitBN={dailyLimitBN}
-          withdrawnTodayBN={withdrawnTodayBN}
+          isTreasuryOwner={isTreasuryOwner}
           busyAction={busyAction}
           onFeedback={setFeedback}
           executeTx={executeTx}

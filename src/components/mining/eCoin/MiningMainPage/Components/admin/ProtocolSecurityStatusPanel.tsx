@@ -2,13 +2,11 @@
 
 import React, { useState } from "react";
 import { ShieldCheck, Activity } from "lucide-react";
-import { useWriteContract } from "wagmi";
+import { useWriteContract, useReadContracts } from "wagmi";
 import { bsc } from "wagmi/chains";
-import { parseUnits } from "viem";
+import { isAddress } from "viem";
 import {
   treasuryAbi,
-  formatTokenAmount,
-  getRowMetricSize,
   AdminFeedbackState,
   ExecuteTxFn,
 } from "@/components/mining/eCoin/MiningMainPage/Components/admin/eCoinProtocol/adminProtocolConfig";
@@ -19,8 +17,7 @@ type ProtocolSecurityStatusPanelProps = {
   ecoinTokenAddress?: `0x${string}`;
   stakingAddress: `0x${string}`;
   gasSaleAddress: `0x${string}`;
-  dailyLimitBN: bigint;
-  withdrawnTodayBN: bigint;
+  isTreasuryOwner?: boolean;
   busyAction: string | null;
   onFeedback: (fb: AdminFeedbackState) => void;
   executeTx: ExecuteTxFn;
@@ -31,103 +28,216 @@ export function ProtocolSecurityStatusPanel({
   ecoinTokenAddress,
   stakingAddress,
   gasSaleAddress,
-  dailyLimitBN,
-  withdrawnTodayBN,
+  isTreasuryOwner = true,
   busyAction,
   onFeedback,
   executeTx,
 }: ProtocolSecurityStatusPanelProps) {
   const { writeContractAsync } = useWriteContract();
-  const [dailyLimit, setDailyLimit] = useState("");
+  const [targetAddress, setTargetAddress] = useState("");
 
-  const dailyLimitRowStr = formatTokenAmount(dailyLimitBN, 0, 4);
-  const withdrawnTodayRowStr = formatTokenAmount(withdrawnTodayBN, 0, 4);
+  const validTarget = isAddress(targetAddress.trim())
+    ? (targetAddress.trim() as `0x${string}`)
+    : undefined;
 
-  async function handleUpdateDailyLimit() {
-    const trimmed = dailyLimit.trim().replace(",", ".");
-    if (
-      !treasuryAddress ||
-      !trimmed ||
-      Number.isNaN(Number(trimmed)) ||
-      Number(trimmed) < 0
-    ) {
+  const { data: roleStatus, refetch: refetchRoles } = useReadContracts({
+    contracts:
+      treasuryAddress && validTarget
+        ? [
+            {
+              address: treasuryAddress,
+              abi: treasuryAbi,
+              functionName: "authorizedSpenders",
+              args: [validTarget],
+              chainId: bsc.id,
+            },
+            {
+              address: treasuryAddress,
+              abi: treasuryAbi,
+              functionName: "authorizedCallers",
+              args: [validTarget],
+              chainId: bsc.id,
+            },
+          ]
+        : [],
+    query: {
+      enabled: Boolean(treasuryAddress && validTarget),
+    },
+  });
+
+  const isSpender =
+    roleStatus?.[0]?.status === "success"
+      ? Boolean(roleStatus[0].result)
+      : undefined;
+  const isCaller =
+    roleStatus?.[1]?.status === "success"
+      ? Boolean(roleStatus[1].result)
+      : undefined;
+
+  async function handleSetSpender(allowed: boolean) {
+    if (!treasuryAddress || !validTarget) {
       onFeedback({
         type: "error",
-        message: "Insira um limite diário válido (0 ou superior).",
+        message: "Insira um endereço válido para configurar Spender.",
       });
       return;
     }
+
     await executeTx(
-      "updateDailyLimit",
-      `Limite diário do Treasury atualizado para ${trimmed} eCoin.`,
+      allowed ? "authorizeSpender" : "revokeSpender",
+      `Spender ${validTarget.slice(0, 6)}...${validTarget.slice(-4)} ${
+        allowed ? "autorizado" : "revogado"
+      } no Treasury.`,
       () =>
         writeContractAsync({
           address: treasuryAddress,
           abi: treasuryAbi,
-          functionName: "setDailyWithdrawLimit",
-          args: [parseUnits(trimmed, 18)],
+          functionName: "setAuthorizedSpender",
+          args: [validTarget, allowed],
           chainId: bsc.id,
         }),
-      () => setDailyLimit("")
+      () => {
+        refetchRoles();
+      }
+    );
+  }
+
+  async function handleSetCaller(allowed: boolean) {
+    if (!treasuryAddress || !validTarget) {
+      onFeedback({
+        type: "error",
+        message: "Insira um endereço válido para configurar Caller.",
+      });
+      return;
+    }
+
+    await executeTx(
+      allowed ? "authorizeCaller" : "revokeCaller",
+      `Caller ${validTarget.slice(0, 6)}...${validTarget.slice(-4)} ${
+        allowed ? "autorizado" : "revogado"
+      } no Treasury.`,
+      () =>
+        writeContractAsync({
+          address: treasuryAddress,
+          abi: treasuryAbi,
+          functionName: "setAuthorizedCaller",
+          args: [validTarget, allowed],
+          chainId: bsc.id,
+        }),
+      () => {
+        refetchRoles();
+      }
     );
   }
 
   return (
     <AdminCard
       title="Segurança & Status do Protocolo"
-      subtitle="Parâmetros de governança e endereços on-chain"
+      subtitle="Permissões do Treasury e endereços on-chain"
       icon={ShieldCheck}
     >
       <div className="space-y-4">
         {treasuryAddress && (
           <>
-            <div className="bg-black/40 rounded-2xl p-3.5 sm:p-4 font-mono space-y-2.5">
+            <div className="bg-black/40 rounded-2xl p-3.5 sm:p-4 font-mono space-y-2 text-[11px] sm:text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 flex-1 text-[11px] sm:text-xs text-white/50 truncate">
-                  Limite Diário Treasury:
-                </span>
+                <span className="text-white/50">Authorized Spender:</span>
                 <span
-                  className={`shrink-0 ${getRowMetricSize(
-                    dailyLimitRowStr
-                  )} text-white tabular-nums whitespace-nowrap transition-all duration-150`}
+                  className={`font-bold ${
+                    isSpender === undefined
+                      ? "text-white/50"
+                      : isSpender
+                      ? "text-emerald-400"
+                      : "text-red-400"
+                  }`}
                 >
-                  {dailyLimitRowStr}{" "}
-                  <span className="whitespace-nowrap">eCoin</span>
+                  {isSpender === undefined
+                    ? "INSIRA ENDEREÇO"
+                    : isSpender
+                    ? "ATIVO"
+                    : "NÃO AUTORIZADO"}
                 </span>
               </div>
+
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 flex-1 text-[11px] sm:text-xs text-white/50 truncate">
-                  Sacado Hoje:
-                </span>
+                <span className="text-white/50">Authorized Caller:</span>
                 <span
-                  className={`shrink-0 ${getRowMetricSize(
-                    withdrawnTodayRowStr
-                  )} text-amber-400 tabular-nums whitespace-nowrap transition-all duration-150`}
+                  className={`font-bold ${
+                    isCaller === undefined
+                      ? "text-white/50"
+                      : isCaller
+                      ? "text-blue-400"
+                      : "text-orange-400"
+                  }`}
                 >
-                  {withdrawnTodayRowStr}{" "}
-                  <span className="whitespace-nowrap">eCoin</span>
+                  {isCaller === undefined
+                    ? "INSIRA ENDEREÇO"
+                    : isCaller
+                    ? "ATIVO"
+                    : "NÃO AUTORIZADO"}
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder="Novo Limite Diário (eCoin)"
-                value={dailyLimit}
-                onChange={(e) => setDailyLimit(e.target.value)}
-                className="min-w-0 flex-1 bg-black border border-white/10 focus:border-[#D4AF37]/50 outline-none rounded-2xl px-4 py-3 text-white font-mono text-xs"
-              />
+            <input
+              type="text"
+              placeholder="Contrato / Wallet (0x...)"
+              value={targetAddress}
+              onChange={(e) => setTargetAddress(e.target.value)}
+              className="w-full bg-black border border-white/10 focus:border-[#D4AF37]/50 outline-none rounded-2xl px-4 py-3 text-white font-mono text-xs"
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
-                disabled={busyAction !== null}
-                onClick={handleUpdateDailyLimit}
-                className="shrink-0 py-3 sm:py-0 px-4 bg-[#D4AF37] hover:bg-amber-400 text-black font-black rounded-2xl text-[11px] sm:text-xs uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                disabled={
+                  busyAction !== null || !isTreasuryOwner || !validTarget
+                }
+                onClick={() => handleSetSpender(true)}
+                className="bg-emerald-500 hover:bg-emerald-400 text-black font-black py-3 px-3 rounded-2xl text-[11px] uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
               >
-                {busyAction === "updateDailyLimit"
-                  ? "A Atualizar..."
-                  : "Atualizar"}
+                {busyAction === "authorizeSpender"
+                  ? "A Autorizar..."
+                  : "Authorize Spender"}
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  busyAction !== null || !isTreasuryOwner || !validTarget
+                }
+                onClick={() => handleSetSpender(false)}
+                className="bg-red-500 hover:bg-red-400 text-black font-black py-3 px-3 rounded-2xl text-[11px] uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              >
+                {busyAction === "revokeSpender"
+                  ? "A Revogar..."
+                  : "Revoke Spender"}
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  busyAction !== null || !isTreasuryOwner || !validTarget
+                }
+                onClick={() => handleSetCaller(true)}
+                className="bg-blue-500 hover:bg-blue-400 text-black font-black py-3 px-3 rounded-2xl text-[11px] uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              >
+                {busyAction === "authorizeCaller"
+                  ? "A Autorizar..."
+                  : "Authorize Caller"}
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  busyAction !== null || !isTreasuryOwner || !validTarget
+                }
+                onClick={() => handleSetCaller(false)}
+                className="bg-orange-500 hover:bg-orange-400 text-black font-black py-3 px-3 rounded-2xl text-[11px] uppercase cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              >
+                {busyAction === "revokeCaller"
+                  ? "A Revogar..."
+                  : "Revoke Caller"}
               </button>
             </div>
           </>
@@ -139,6 +249,13 @@ export function ProtocolSecurityStatusPanel({
             <AddressPill
               address={ecoinTokenAddress}
               accentClass="text-[#D4AF37]"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-white/50 shrink-0">Treasury Vault:</span>
+            <AddressPill
+              address={treasuryAddress}
+              accentClass="text-emerald-400"
             />
           </div>
           <div className="flex items-center justify-between gap-2 min-w-0">

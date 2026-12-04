@@ -6,7 +6,7 @@ import {
   useWriteContract,
   useWaitForTransactionReceipt,
 } from "wagmi";
-import { erc20Abi, maxUint256 } from "viem";
+import { erc20Abi, maxUint256, formatUnits } from "viem";
 import { bsc } from "wagmi/chains";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -56,12 +56,57 @@ export function useEcGas(address?: `0x${string}`) {
     },
   });
 
+  // Leitura global de volume de selos e total de selos emitidos
+  const { data: volumeStatsRaw, refetch: refetchVolumeStats } =
+    useReadContract({
+      abi: eCoinEcGasSaleAbi,
+      address: ECGAS_SALE,
+      functionName: "getTotalVolumeStats",
+      chainId: 56,
+      query: {
+        retry: false,
+        refetchInterval: 15000,
+      },
+    });
+
+  // Selos e volume do usuário conectado
+  const { data: userSealsCountRaw } = useReadContract({
+    abi: eCoinEcGasSaleAbi,
+    address: ECGAS_SALE,
+    functionName: "getUserGasPurchaseCount",
+    args: address ? [address] : undefined,
+    chainId: 56,
+    query: {
+      enabled: Boolean(address),
+      refetchInterval: 15000,
+    },
+  });
+
+  const { data: userGasPurchasedRaw } = useReadContract({
+    abi: eCoinEcGasSaleAbi,
+    address: ECGAS_SALE,
+    functionName: "totalGasPurchasedByUser",
+    args: address ? [address] : undefined,
+    chainId: 56,
+    query: {
+      enabled: Boolean(address),
+      refetchInterval: 15000,
+    },
+  });
+
   useEffect(() => {
     if (!isSuccess) return;
     refetchECoinBalance();
     refetchPreview();
+    refetchVolumeStats();
     queryClient.invalidateQueries();
-  }, [isSuccess, refetchECoinBalance, refetchPreview, queryClient]);
+  }, [
+    isSuccess,
+    refetchECoinBalance,
+    refetchPreview,
+    refetchVolumeStats,
+    queryClient,
+  ]);
 
   async function buyGasECoin(amount: bigint) {
     if (!address || !publicClient || amount <= 0n) return;
@@ -73,7 +118,6 @@ export function useEcGas(address?: `0x${string}`) {
       args: [address, ECGAS_SALE],
     })) as bigint;
 
-    // 1. Aprova EcGasSaleECoin a transferir eCoin para o Collector
     if (allowance < amount) {
       const approveHash = await writeContractAsync({
         address: ECOIN,
@@ -87,7 +131,6 @@ export function useEcGas(address?: `0x${string}`) {
       await publicClient.waitForTransactionReceipt({ hash: approveHash });
     }
 
-    // 2. Executa buyECoin(uint256) no EcGasSaleECoin
     const hash = await writeContractAsync({
       address: ECGAS_SALE,
       abi: eCoinEcGasSaleAbi,
@@ -115,11 +158,29 @@ export function useEcGas(address?: `0x${string}`) {
     willAccumulate: previewTuple?.[4] ?? false,
   };
 
+  const volumeTuple = volumeStatsRaw as
+    | readonly [bigint, bigint, bigint]
+    | undefined;
+
+  const totalVolumeECoin = volumeTuple
+    ? Number(formatUnits(volumeTuple[0], 18))
+    : 0;
+  const totalSealsIssued = volumeTuple ? Number(volumeTuple[1]) : 0;
+  const uniqueSealBuyers = volumeTuple ? Number(volumeTuple[2]) : 0;
+
   return {
     ecoinBalance,
     gasBalance: gasStats.remainingCapacity,
     preview,
     gasStats,
+
+    totalVolumeECoin,
+    totalSealsIssued,
+    uniqueSealBuyers,
+    userSealsCount: userSealsCountRaw ? Number(userSealsCountRaw) : 0,
+    userGasPurchasedECoin: userGasPurchasedRaw
+      ? Number(formatUnits(userGasPurchasedRaw as bigint, 18))
+      : 0,
 
     buyGasECoin,
 

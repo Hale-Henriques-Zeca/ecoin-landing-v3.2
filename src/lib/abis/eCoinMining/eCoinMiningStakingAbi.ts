@@ -111,6 +111,30 @@ export const eCoinMiningStakingAbi = [
   },
 
   {
+    name: "availableRewardLiquidity",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+
+  {
+    name: "totalClaimedECoin",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+
+  {
+    name: "totalDistributedToShareholders",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+
+  {
     name: "lastStream",
     type: "function",
     stateMutability: "view",
@@ -164,6 +188,64 @@ export const eCoinMiningStakingAbi = [
     stateMutability: "pure",
     inputs: [{ name: "ecoinAmount", type: "uint256" }],
     outputs: [{ name: "", type: "uint256" }],
+  },
+
+  /* ================= RANKING VIEWS ================= */
+
+  {
+    name: "isInStakerList",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ name: "", type: "bool" }],
+  },
+
+  {
+    name: "getStakerCount",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+
+  {
+    name: "getStakers",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "offset", type: "uint256" },
+      { name: "limit", type: "uint256" },
+    ],
+    outputs: [{ name: "result", type: "address[]" }],
+  },
+
+  {
+    name: "getUserClaimCount",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "user", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+
+  {
+    name: "getUserClaims",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "user", type: "address" },
+      { name: "offset", type: "uint256" },
+      { name: "limit", type: "uint256" },
+    ],
+    outputs: [
+      {
+        name: "result",
+        type: "tuple[]",
+        components: [
+          { name: "ecoinAmount", type: "uint256" },
+          { name: "timestamp", type: "uint256" },
+        ],
+      },
+    ],
   },
 
   /* ================= USER VIEWS ================= */
@@ -323,6 +405,32 @@ export const eCoinMiningStakingAbi = [
       { name: "claimedECoin", type: "uint256" },
       { name: "completed", type: "bool" },
     ],
+  },
+
+  /* ================= ADMIN / SYNC ================= */
+
+  {
+    name: "syncTotalClaimed",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "historicalECoin", type: "uint256" }],
+    outputs: [],
+  },
+
+  {
+    name: "syncRewardBuffer",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [],
+    outputs: [],
+  },
+
+  {
+    name: "syncExistingStakers",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "existing", type: "address[]" }],
+    outputs: [],
   },
 
   /* ================= EVENTS ================= */

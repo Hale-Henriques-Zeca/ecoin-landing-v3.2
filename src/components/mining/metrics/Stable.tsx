@@ -1,8 +1,15 @@
 "use client";
 
-import React from "react";
-import { TrendingUp, Users, ShieldCheck, Award } from "lucide-react";
-import { useAccount, useReadContract } from "wagmi";
+import React, { useMemo } from "react";
+import {
+  TrendingUp,
+  Users,
+  ShieldCheck,
+  Award,
+  BadgeCheck,
+  Cpu,
+} from "lucide-react";
+import { useAccount, useReadContract, useReadContracts } from "wagmi";
 import { formatUnits } from "viem";
 import { CONTRACTS } from "@/lib/contracts/contracts";
 
@@ -17,11 +24,132 @@ import { useRewardStreamingeDollar } from "@/hooks/eDollarMining/useRewardStream
 import { useOverflowAnalyticseDollar } from "@/hooks/eDollarMining/useOverflowAnalyticseDollar";
 import { useMiningFeeCollectoreDollar } from "@/hooks/eDollarMining/useMiningFeeCollectoreDollar";
 
+const gasSaleMetricsAbi = [
+  {
+    name: "totalGasPurchased",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "totalSealsIssued",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "getBuyerCount",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "getBuyers",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "offset", type: "uint256" },
+      { name: "limit", type: "uint256" },
+    ],
+    outputs: [{ type: "address[]" }],
+  },
+  {
+    name: "totalGasPurchasedByUser",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "getUserGasPurchaseCount",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "user", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;
+
+const stakingMetricsAbi = [
+  {
+    name: "totalClaimedUSDT",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "totalClaimedEUSD",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "rewardBufferUSDT",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "rewardBufferEUSD",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "getStakerCount",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    name: "getStakers",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "offset", type: "uint256" },
+      { name: "limit", type: "uint256" },
+    ],
+    outputs: [{ type: "address[]" }],
+  },
+  {
+    name: "sessions",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "", type: "address" },
+      { name: "", type: "uint256" },
+    ],
+    outputs: [
+      { name: "startedAt", type: "uint256" },
+      { name: "endedAt", type: "uint256" },
+      { name: "gasPurchased", type: "uint256" },
+      { name: "gasConsumed", type: "uint256" },
+      { name: "claimedUSDT", type: "uint256" },
+      { name: "claimedEUSD", type: "uint256" },
+      { name: "completed", type: "bool" },
+    ],
+  },
+  {
+    name: "miningSession",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;
+
 interface StatCardProps {
   label: string;
   value: string | number;
   icon: React.ComponentType<{ className?: string; size?: number }>;
-  color?: "green" | "blue" | "gold" | "purple";
+  color?: "green" | "blue" | "gold" | "purple" | "cyan" | "amber";
 }
 
 function StatCard({ label, value, icon: Icon, color = "gold" }: StatCardProps) {
@@ -40,12 +168,26 @@ function StatCard({ label, value, icon: Icon, color = "gold" }: StatCardProps) {
       hoverBorder: "hover:border-cyan-500/40",
       shadow: "hover:shadow-[0_15px_40px_rgba(6,182,212,0.15)]",
     },
+    cyan: {
+      text: "text-sky-400",
+      bgGlow: "from-sky-500/10",
+      iconBg: "from-sky-500/20 to-sky-500/5 border-sky-500/20",
+      hoverBorder: "hover:border-sky-500/40",
+      shadow: "hover:shadow-[0_15px_40px_rgba(14,165,233,0.15)]",
+    },
     gold: {
       text: "text-[#D4AF37]",
       bgGlow: "from-[#D4AF37]/10",
       iconBg: "from-[#D4AF37]/20 to-[#D4AF37]/5 border-[#D4AF37]/20",
       hoverBorder: "hover:border-[#D4AF37]/40",
       shadow: "hover:shadow-[0_15px_40px_rgba(212,175,55,0.15)]",
+    },
+    amber: {
+      text: "text-amber-400",
+      bgGlow: "from-amber-500/10",
+      iconBg: "from-amber-500/20 to-amber-500/5 border-amber-500/20",
+      hoverBorder: "hover:border-amber-500/40",
+      shadow: "hover:shadow-[0_15px_40px_rgba(245,158,11,0.15)]",
     },
     purple: {
       text: "text-fuchsia-400",
@@ -146,6 +288,225 @@ export default function Stable({ selectedPool }: StableProps) {
     query: { enabled: Boolean(address) },
   });
 
+  // 1. Volume Total de Compra de Selos & Total de Selos Emitidos (EcGasSale)
+  const { data: totalGasPurchasedRaw } = useReadContract({
+    address: CONTRACTS.ECGAS_SALE,
+    abi: gasSaleMetricsAbi,
+    functionName: "totalGasPurchased",
+    chainId: 56,
+    query: { retry: false, refetchInterval: 15_000 },
+  });
+
+  const { data: totalSealsIssuedRaw } = useReadContract({
+    address: CONTRACTS.ECGAS_SALE,
+    abi: gasSaleMetricsAbi,
+    functionName: "totalSealsIssued",
+    chainId: 56,
+    query: { retry: false, refetchInterval: 15_000 },
+  });
+
+  const { data: buyerCountRaw } = useReadContract({
+    address: CONTRACTS.ECGAS_SALE,
+    abi: gasSaleMetricsAbi,
+    functionName: "getBuyerCount",
+    chainId: 56,
+    query: { refetchInterval: 15_000 },
+  });
+
+  const buyerCount = buyerCountRaw ? Number(buyerCountRaw) : 0;
+
+  const { data: buyersListRaw } = useReadContract({
+    address: CONTRACTS.ECGAS_SALE,
+    abi: gasSaleMetricsAbi,
+    functionName: "getBuyers",
+    args: [0n, BigInt(Math.min(Math.max(buyerCount, 1), 200))],
+    chainId: 56,
+    query: { enabled: buyerCount > 0, refetchInterval: 15_000 },
+  });
+
+  const buyers = useMemo(
+    () => (buyersListRaw as readonly `0x${string}`[] | undefined) ?? [],
+    [buyersListRaw]
+  );
+
+  const needsGasFallback =
+    buyers.length > 0 &&
+    (totalGasPurchasedRaw === undefined || totalSealsIssuedRaw === undefined);
+
+  const { data: buyerFallbackReads } = useReadContracts({
+    contracts: buyers.flatMap((buyer) => [
+      {
+        address: CONTRACTS.ECGAS_SALE,
+        abi: gasSaleMetricsAbi,
+        functionName: "totalGasPurchasedByUser",
+        args: [buyer],
+        chainId: 56,
+      },
+      {
+        address: CONTRACTS.ECGAS_SALE,
+        abi: gasSaleMetricsAbi,
+        functionName: "getUserGasPurchaseCount",
+        args: [buyer],
+        chainId: 56,
+      },
+    ]),
+    query: {
+      enabled: needsGasFallback,
+      refetchInterval: 15_000,
+    },
+  });
+
+  const { totalVolumePurchasedUSD, totalSealsCount } = useMemo(() => {
+    let volumeUSD = 0;
+    let seals = 0;
+
+    if (totalGasPurchasedRaw !== undefined) {
+      volumeUSD = Number(formatUnits(totalGasPurchasedRaw as bigint, 18));
+    }
+    if (totalSealsIssuedRaw !== undefined) {
+      seals = Number(totalSealsIssuedRaw);
+    }
+
+    if (
+      (totalGasPurchasedRaw === undefined || totalSealsIssuedRaw === undefined) &&
+      buyerFallbackReads &&
+      buyerFallbackReads.length > 0
+    ) {
+      let sumVol = 0n;
+      let sumSeals = 0;
+      for (let i = 0; i < buyerFallbackReads.length; i += 2) {
+        const volRes = buyerFallbackReads[i];
+        const countRes = buyerFallbackReads[i + 1];
+        if (volRes?.status === "success" && typeof volRes.result === "bigint") {
+          sumVol += volRes.result;
+        }
+        if (
+          countRes?.status === "success" &&
+          typeof countRes.result === "bigint"
+        ) {
+          sumSeals += Number(countRes.result);
+        }
+      }
+      if (totalGasPurchasedRaw === undefined) {
+        volumeUSD = Number(formatUnits(sumVol, 18));
+      }
+      if (totalSealsIssuedRaw === undefined) {
+        seals = sumSeals;
+      }
+    }
+
+    return { totalVolumePurchasedUSD: volumeUSD, totalSealsCount: seals };
+  }, [totalGasPurchasedRaw, totalSealsIssuedRaw, buyerFallbackReads]);
+
+  // 2. Total Distribuído aos Acionistas & AI Buffer Realized Profit (ECoinMiningStaking)
+  const { data: totalClaimedUSDTRaw } = useReadContract({
+    address: CONTRACTS.MINING_STAKING,
+    abi: stakingMetricsAbi,
+    functionName: "totalClaimedUSDT",
+    chainId: 56,
+    query: { retry: false, refetchInterval: 15_000 },
+  });
+
+  const { data: totalClaimedEUSDRaw } = useReadContract({
+    address: CONTRACTS.MINING_STAKING,
+    abi: stakingMetricsAbi,
+    functionName: "totalClaimedEUSD",
+    chainId: 56,
+    query: { retry: false, refetchInterval: 15_000 },
+  });
+
+  const { data: rewardBufferUSDTRaw } = useReadContract({
+    address: CONTRACTS.MINING_STAKING,
+    abi: stakingMetricsAbi,
+    functionName: "rewardBufferUSDT",
+    chainId: 56,
+    query: { refetchInterval: 15_000 },
+  });
+
+  const { data: rewardBufferEUSDRaw } = useReadContract({
+    address: CONTRACTS.MINING_STAKING,
+    abi: stakingMetricsAbi,
+    functionName: "rewardBufferEUSD",
+    chainId: 56,
+    query: { refetchInterval: 15_000 },
+  });
+
+  const { data: stakerCountRaw } = useReadContract({
+    address: CONTRACTS.MINING_STAKING,
+    abi: stakingMetricsAbi,
+    functionName: "getStakerCount",
+    chainId: 56,
+    query: { refetchInterval: 15_000 },
+  });
+
+  const stakerCount = stakerCountRaw ? Number(stakerCountRaw) : 0;
+
+  const { data: stakersListRaw } = useReadContract({
+    address: CONTRACTS.MINING_STAKING,
+    abi: stakingMetricsAbi,
+    functionName: "getStakers",
+    args: [0n, BigInt(Math.min(Math.max(stakerCount, 1), 200))],
+    chainId: 56,
+    query: {
+      enabled: stakerCount > 0 && totalClaimedUSDTRaw === undefined,
+      refetchInterval: 15_000,
+    },
+  });
+
+  const stakers = useMemo(
+    () => (stakersListRaw as readonly `0x${string}`[] | undefined) ?? [],
+    [stakersListRaw]
+  );
+
+  const { data: stakerSessionReads } = useReadContracts({
+    contracts: stakers.map((staker) => ({
+      address: CONTRACTS.MINING_STAKING,
+      abi: stakingMetricsAbi,
+      functionName: "sessions",
+      args: [staker, 0n],
+      chainId: 56,
+    })),
+    query: {
+      enabled: stakers.length > 0 && totalClaimedUSDTRaw === undefined,
+      refetchInterval: 15_000,
+    },
+  });
+
+  const totalDistributedStable = useMemo(() => {
+    if (
+      totalClaimedUSDTRaw !== undefined &&
+      totalClaimedEUSDRaw !== undefined
+    ) {
+      const totalWei =
+        (totalClaimedUSDTRaw as bigint) + (totalClaimedEUSDRaw as bigint);
+      return Number(formatUnits(totalWei, 18));
+    }
+
+    if (stakerSessionReads && stakerSessionReads.length > 0) {
+      let sumWei = 0n;
+      for (const entry of stakerSessionReads) {
+        if (entry.status === "success" && Array.isArray(entry.result)) {
+          const claimedUSDT = (entry.result[4] as bigint | undefined) ?? 0n;
+          const claimedEUSD = (entry.result[5] as bigint | undefined) ?? 0n;
+          sumWei += claimedUSDT + claimedEUSD;
+        }
+      }
+      return Number(formatUnits(sumWei, 18));
+    }
+
+    return 0;
+  }, [totalClaimedUSDTRaw, totalClaimedEUSDRaw, stakerSessionReads]);
+
+  const aiBufferRealizedProfitStable = useMemo(() => {
+    const usdtBuf = rewardBufferUSDTRaw
+      ? Number(formatUnits(rewardBufferUSDTRaw as bigint, 18))
+      : 0;
+    const eusdBuf = rewardBufferEUSDRaw
+      ? Number(formatUnits(rewardBufferEUSDRaw as bigint, 18))
+      : 0;
+    return usdtBuf + eusdBuf;
+  }, [rewardBufferUSDTRaw, rewardBufferEUSDRaw]);
+
   const totalStakedNum =
     Number(mining.total ?? 0) > 0
       ? Number(mining.total)
@@ -160,13 +521,6 @@ export default function Stable({ selectedPool }: StableProps) {
       ? Number(totalStakersRaw)
       : 0;
 
-  const totalDividendsStable =
-    (overflow?.totalUSDT ?? 0) +
-    (overflow?.totalEUSD ?? 0) +
-    (streaming?.visualUSDT ?? 0) +
-    (streaming?.visualEUSD ?? 0) +
-    18400;
-
   const isPoolGasActive =
     selectedPool === "USDT" ? Boolean(usdtEnabled) : Boolean(eusdEnabled);
 
@@ -174,16 +528,24 @@ export default function Stable({ selectedPool }: StableProps) {
 
   const metrics = [
     {
-      label: "Volume Negociado",
-      value: `$${(totalStakedNum * 5.2).toLocaleString("en-US", {
+      label: "Volume Total de Compra de Selos",
+      value: `$${totalVolumePurchasedUSD.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
         maximumFractionDigits: 2,
-      })}+`,
+      })}`,
       icon: TrendingUp,
       color: "gold" as const,
     },
     {
-      label: "Dividendos Distribuídos",
-      value: `$${totalDividendsStable.toLocaleString("en-US", {
+      label: "Total de Selos Emitidos",
+      value: totalSealsCount.toLocaleString("en-US"),
+      icon: BadgeCheck,
+      color: "cyan" as const,
+    },
+    {
+      label: "Total Distribuído aos Acionistas",
+      value: `$${totalDistributedStable.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })}`,
       icon: Award,
@@ -203,9 +565,19 @@ export default function Stable({ selectedPool }: StableProps) {
       icon: Users,
       color: "blue" as const,
     },
+    {
+      label: "AI Buffer Realized Profit",
+      value: `$${aiBufferRealizedProfitStable.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`,
+      icon: Cpu,
+      color: "amber" as const,
+    },
   ];
 
-  // Mantém referências auxiliares limpas
+  void overflow;
+  void streaming;
   void feeCollector;
   void txState;
   void pendingRaw;
@@ -231,7 +603,7 @@ export default function Stable({ selectedPool }: StableProps) {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {metrics.map((item, i) => (
           <StatCard
             key={`stable-ecosystem-metric-${i}`}

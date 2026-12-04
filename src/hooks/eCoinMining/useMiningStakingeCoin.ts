@@ -41,7 +41,6 @@ export function useMiningStakingeCoin() {
   const [unstakeHash, setUnstakeHash] = useState<`0x${string}`>();
   const [pingHash, setPingHash] = useState<`0x${string}`>();
 
-  // 🔁 AUTO REFRESH (LIVE TIMERS & COOLDOWNS)
   useEffect(() => {
     const interval = setInterval(() => {
       setNow(Date.now());
@@ -78,6 +77,21 @@ export function useMiningStakingeCoin() {
     address: STAKING,
     functionName: "rewardBufferECoin",
     chainId: 56,
+  });
+
+  const { data: availableLiquidityRaw } = useReadContract({
+    abi: eCoinMiningStakingAbi,
+    address: STAKING,
+    functionName: "availableRewardLiquidity",
+    chainId: 56,
+  });
+
+  const { data: totalClaimedECoinRaw } = useReadContract({
+    abi: eCoinMiningStakingAbi,
+    address: STAKING,
+    functionName: "totalClaimedECoin",
+    chainId: 56,
+    query: { retry: false },
   });
 
   const { data: userInfo } = useReadContract({
@@ -215,7 +229,6 @@ export function useMiningStakingeCoin() {
       args: [address, STAKING],
     })) as bigint;
 
-    // 1. APPROVE (aguarda confirmação on-chain antes de executar stake)
     if (allowance < bn) {
       setApproveHash(undefined);
       const appHash = await writeContractAsync({
@@ -231,7 +244,6 @@ export function useMiningStakingeCoin() {
       await publicClient.waitForTransactionReceipt({ hash: appHash });
     }
 
-    // 2. STAKE
     setStakeHash(undefined);
     const hash = await writeContractAsync({
       abi: eCoinMiningStakingAbi,
@@ -313,7 +325,6 @@ export function useMiningStakingeCoin() {
 
     setClaimHash(undefined);
 
-    // Estimativa dinâmica com +25% de margem de segurança e piso de 1.8M gas
     let gasLimit = 1_800_000n;
     if (publicClient) {
       try {
@@ -425,30 +436,22 @@ export function useMiningStakingeCoin() {
   const pingReceipt = useWaitForTransactionReceipt({ hash: pingHash });
 
   useEffect(() => {
-    if (stakeReceipt.isSuccess) {
-      queryClient.invalidateQueries();
-    }
+    if (stakeReceipt.isSuccess) queryClient.invalidateQueries();
   }, [stakeReceipt.isSuccess, queryClient]);
 
   useEffect(() => {
-    if (claimReceipt.isSuccess) {
-      queryClient.invalidateQueries();
-    }
+    if (claimReceipt.isSuccess) queryClient.invalidateQueries();
   }, [claimReceipt.isSuccess, queryClient]);
 
   useEffect(() => {
-    if (unstakeReceipt.isSuccess) {
-      queryClient.invalidateQueries();
-    }
+    if (unstakeReceipt.isSuccess) queryClient.invalidateQueries();
   }, [unstakeReceipt.isSuccess, queryClient]);
 
   useEffect(() => {
-    if (pingReceipt.isSuccess) {
-      queryClient.invalidateQueries();
-    }
+    if (pingReceipt.isSuccess) queryClient.invalidateQueries();
   }, [pingReceipt.isSuccess, queryClient]);
 
-  /* ================= NORMALIZED CALCULATIONS (EXACT CONTRACT _update LOGIC) ================= */
+  /* ================= NORMALIZED CALCULATIONS ================= */
 
   const total = totalStaked
     ? Number(formatUnits(totalStaked as bigint, 18))
@@ -467,8 +470,6 @@ export function useMiningStakingeCoin() {
 
   const isMiningActive = Boolean(isMiningActiveRaw);
 
-  // Contabilização exata idêntica ao _update() do contrato:
-  // Recompensas ainda não contabilizadas são limitadas por remaining = gasCapacity - gasConsumed
   const storedPendingBN = userInfoTuple ? (userInfoTuple[2] ?? 0n) : 0n;
   const rawPendingBN = (pendingRaw as bigint | undefined) ?? 0n;
   const gasCapacityBN = (gasCapacityRaw as bigint | undefined) ?? 0n;
@@ -497,14 +498,20 @@ export function useMiningStakingeCoin() {
 
   const share = shareBP ? Number(shareBP) / 100 : 0;
 
-  // Buffer exclusivo em eCoin (streamRate = 1h -> 1/24 do rewardBufferECoin)
   const rewardBufferECoin = rewardBufferECoinRaw
     ? Number(formatUnits(rewardBufferECoinRaw as bigint, 18))
     : 0;
 
+  const availableLiquidityECoin = availableLiquidityRaw
+    ? Number(formatUnits(availableLiquidityRaw as bigint, 18))
+    : 0;
+
+  const totalDistributedECoin = totalClaimedECoinRaw
+    ? Number(formatUnits(totalClaimedECoinRaw as bigint, 18))
+    : 0;
+
   const streamPerHour = rewardBufferECoin / 24;
 
-  // Taxas on-chain de rewardRates(address)
   const ratesTuple = rewardRatesRaw as
     | readonly [bigint, bigint, bigint, bigint]
     | undefined;
@@ -515,7 +522,6 @@ export function useMiningStakingeCoin() {
     ecoinPerDay: ratesTuple ? Number(formatUnits(ratesTuple[3], 18)) : 0,
   };
 
-  // Projeções on-chain de projectedRewards(address)
   const projectionsTuple = projectedRewardsRaw as
     | readonly [bigint, bigint, bigint]
     | undefined;
@@ -531,7 +537,6 @@ export function useMiningStakingeCoin() {
       : 0,
   };
 
-  // Preview normalizado (pendingECoin respeitando maxCapacity)
   const previewTuple = previewRaw as
     | readonly [bigint, bigint, bigint, bigint, boolean]
     | undefined;
@@ -545,9 +550,6 @@ export function useMiningStakingeCoin() {
     willAccumulate: previewTuple ? Boolean(previewTuple[4]) : false,
   };
 
-  // ⏱️ REGRAS DO CONTRATO PARA CLAIM:
-  // 1) CLAIM_COOLDOWN = 10 minutes (600s) após lastClaim
-  // 2) MIN_STAKE_TIME = 5 minutes (300s) após stakeTimestamp
   const nowSec = now / 1000;
   const cooldownPassed = lastClaim
     ? nowSec > Number(lastClaim) + 600
@@ -577,6 +579,8 @@ export function useMiningStakingeCoin() {
     streamPerHour,
     rewardBuffer: rewardBufferECoin,
     rewardBufferECoin,
+    availableLiquidityECoin,
+    totalDistributedECoin,
 
     rates,
     projections,
