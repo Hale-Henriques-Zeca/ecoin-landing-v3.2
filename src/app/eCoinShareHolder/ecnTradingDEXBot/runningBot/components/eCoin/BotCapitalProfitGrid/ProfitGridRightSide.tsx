@@ -108,7 +108,7 @@ export default function ProfitGridRightSide({
     <div className="p-3 bg-gradient-to-br from-amber-950/60 via-yellow-950/40 to-amber-900/30 border-l border-[#D4AF37]/20 flex flex-col justify-between">
       <div>
         <span className="text-[10px] text-[#D4AF37] block font-mono uppercase tracking-wider">
-          Lucro Realizado (Profit)
+          Lucro Realizado Bot Profit (BP)
         </span>
         <span className="text-lg font-extrabold text-white block my-0.5 font-mono">
           {pendingECoin.toFixed(9)} eCoin
@@ -125,7 +125,7 @@ export default function ProfitGridRightSide({
           onClick={() => onOpenAddCapacity(bot)}
           className="text-[10px] bg-amber-500 text-black font-extrabold px-3 py-1.5 rounded-lg hover:bg-amber-400 shadow-sm transition-all flex-1 text-center cursor-pointer"
         >
-          + Add Capacity
+          + Add Bot Gas (ecGas)
         </button>
 
         <button
@@ -133,7 +133,7 @@ export default function ProfitGridRightSide({
           onClick={() => onOpenWithdrawProfit(bot)}
           className="text-[10px] bg-[#D4AF37] text-black font-extrabold px-3 py-1.5 rounded-lg hover:bg-white shadow-sm transition-all flex-1 text-center cursor-pointer"
         >
-          Collect Profit
+          Collect Bot Profit (BP)
         </button>
       </div>
     </div>

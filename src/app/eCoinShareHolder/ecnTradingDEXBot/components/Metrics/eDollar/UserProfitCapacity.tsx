@@ -62,7 +62,7 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
       {/* CABEÇALHO DA CARD */}
       <div className="flex items-center gap-1.5 text-xs text-gray-400 mb-1">
         <Zap className="w-4 h-4 text-[#00FF9C]" />
-        <span className="font-semibold">Capacidade de Lucros (PC) Restante</span>
+        <span className="font-semibold">Bot Gas (BG) Restante</span>
       </div>
 
       {/* EXIBIÇÃO DA CAPACIDADE RESTANTE */}
@@ -77,7 +77,7 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2 text-white/50 text-xs uppercase">
             <TrendingUp size={14} />
-            <span>Progresso do Teto PC (130%)</span>
+            <span>Progresso do Teto Profit Capacity (130%)</span>
           </div>
 
           <span className="text-white text-xs font-bold">
@@ -99,7 +99,7 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
 
         <div className="mt-2.5 flex justify-between text-[10px] text-white/30">
           <span>0%</span>
-          <span>Esgotamento da Capacidade de Lucro</span>
+          <span>Esgotamento do Bot Gas (BG)</span>
           <span>100% (Teto ROI)</span>
         </div>
       </div>
@@ -132,11 +132,11 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
 
             <p className="text-[11px] text-white/40 mt-1 leading-relaxed">
               {remainingCapacity <= 0
-                ? "Os Lucros do Bot ecnTrading excederam a sua capacidade de Lucros. Recarregue a sua capacidade de lucros para continuar a receber lucros ou conecte a sua carteira."
+                ? "Os Lucros do Bot ecnTrading excederam a sua capacidade de Lucros (BG). Recarregue mais ecGas para continuar a receber lucros ou conecte a sua carteira."
                 : willMine
-                  ? "Capacidade de Lucro (PC) disponível para crédito regular dos lucros do bot ativo."
+                  ? "Bot Gas (BG) disponível para crédito regular dos lucros do bot ativo."
                   : stakeActive
-                    ? "Adquira mais Capacidade de Lucro (PC) para retomar o recebimento dos rendimentos."
+                    ? "Adquira mais ecGas para retomar o recebimento dos rendimentos."
                     : "Ative sua posição de Shareholder e ou ecnTrader para liberar o recebimento."}
             </p>
           </div>

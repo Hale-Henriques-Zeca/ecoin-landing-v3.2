@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { RunningBotItem } from '../types/ecnTrading';
+import { RunningBotItem } from '../../types/ecnTrading';
 
 const INITIAL_BOTS: RunningBotItem[] = [
   {

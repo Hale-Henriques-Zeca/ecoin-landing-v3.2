@@ -93,7 +93,7 @@ export default function UserStaking({
       <div className="relative z-10 flex justify-between items-center mb-3">
         <span className="text-xs font-bold text-gray-300 tracking-wider flex items-center gap-1.5 font-mono">
           <Wallet className="w-4 h-4 text-[#D4AF37]" />
-          Fundos Alocados em eCoin (Pool Nativo)
+          Bot Trading Margin (BTM) Alocados em eCoin (Narive Trading Pool)
         </span>
 
         <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 font-mono">

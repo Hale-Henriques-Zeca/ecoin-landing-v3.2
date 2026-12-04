@@ -177,7 +177,7 @@ export default function TradingMetrics({ pair }: TradingMetricsProps) {
       theme: "emerald",
     },
     {
-      title: "Capacidade CS (Profit Ceiling)",
+      title: "Bot Gas",
       value: `${remainingCapacityCS.toFixed(4)} CS`,
       sublabel: `Utilizado: ${usedCapacityCS.toFixed(4)} / ${maxCapacityCS.toFixed(2)} CS`,
       icon: ShieldCheck,

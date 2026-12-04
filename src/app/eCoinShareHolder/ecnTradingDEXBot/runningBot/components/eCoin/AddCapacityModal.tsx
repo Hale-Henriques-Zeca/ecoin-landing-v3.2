@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, Coins } from 'lucide-react';
 import { parseUnits, formatUnits, erc20Abi } from 'viem';
 import {
@@ -60,6 +60,7 @@ export default function AddCapacityModal({
   const { address } = useAccount();
   const txState = useTransactionStateeCoin();
   const csInput = useSafeNumberInput('100');
+  const confirmedHandledRef = useRef(false);
 
   const contractsRecord = CONTRACTS as Record<string, `0x${string}` | undefined>;
   const ECOIN_TOKEN_ADDRESS = (
@@ -122,18 +123,21 @@ export default function AddCapacityModal({
 
   useEffect(() => {
     if (isWritePending || isConfirming) {
+      confirmedHandledRef.current = false;
       txState.setState('confirming');
     }
-  }, [isWritePending, isConfirming, txState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWritePending, isConfirming]);
 
   useEffect(() => {
-    if (isConfirmed) {
+    if (isConfirmed && !confirmedHandledRef.current) {
+      confirmedHandledRef.current = true;
       txState.setState('success');
       refetch();
       const timer = setTimeout(() => {
         txState.setState('idle');
         onClose();
-      }, 1200);
+      }, 900);
       return () => clearTimeout(timer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,6 +160,11 @@ export default function AddCapacityModal({
       ? ((reads[2].result as bigint) ?? 0n)
       : 0n;
 
+  const handleSetPercentage = (pct: number) => {
+    const val = (walletBal * pct) / 100;
+    csInput.setValue(val > 0 ? Number(val.toFixed(6)).toString() : '0');
+  };
+
   const numVal = Number(csInput.normalizedValue);
   const maxReturn = (numVal * 1.3).toFixed(2);
   const profitMargin = (numVal * 0.3).toFixed(2);
@@ -167,6 +176,7 @@ export default function AddCapacityModal({
     }
 
     try {
+      confirmedHandledRef.current = false;
       txState.setState('wallet');
       const parsed = parseUnits(csInput.normalizedValue, 18);
 
@@ -192,6 +202,7 @@ export default function AddCapacityModal({
     } catch (err) {
       console.error('Erro ao expandir capacidade CS em eCoin:', err);
       txState.setState('error');
+      setTimeout(() => txState.setState('idle'), 1500);
     }
   };
 
@@ -207,12 +218,12 @@ export default function AddCapacityModal({
 
         <div className="flex items-center justify-between pr-6 mb-1">
           <h2 className="text-base font-bold text-[#D4AF37]">
-            Expansão de Profit Capacity (CS) — {displayPair}
+            Expansão de Bot Gas (ecGas) — {displayPair}
           </h2>
         </div>
 
         <p className="text-xs text-gray-400 mb-4">
-          Adquira mais teto de lucro em eCoin para que seu robô continue executando ordens no mercado.
+          Adquira mais teto (ecGas) para que seu robô continue gerando mais lucros.
         </p>
 
         <div className="flex items-center justify-between text-xs bg-[#0B0E14] p-3 rounded-xl border border-white/5 mb-3">
@@ -223,7 +234,7 @@ export default function AddCapacityModal({
         </div>
 
         <div className="flex items-center justify-between mb-1">
-          <label className="text-xs text-gray-400">Valor do Selo CS (eCoin)</label>
+          <label className="text-xs text-gray-400">Valor do ecGas (eCoin)</label>
           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#D4AF37]">
             <Coins size={12} /> Exclusivo eCoin
           </span>
@@ -241,13 +252,27 @@ export default function AddCapacityModal({
           <span className="absolute right-3 top-3 text-xs font-bold text-[#D4AF37]">eCoin</span>
         </div>
 
+        {/* Porcentagens rápidas */}
+        <div className="flex justify-between gap-2 mb-4">
+          {[25, 50, 75, 100].map((pct) => (
+            <button
+              key={pct}
+              type="button"
+              onClick={() => handleSetPercentage(pct)}
+              className="flex-1 py-1.5 bg-gray-800 text-xs text-gray-300 rounded-lg hover:bg-[#D4AF37]/20 hover:text-[#D4AF37] transition cursor-pointer"
+            >
+              {pct}%
+            </button>
+          ))}
+        </div>
+
         <div className="text-xs text-gray-400 space-y-1 mb-5 bg-[#0B0E14] p-3 rounded-xl border border-white/5">
           <div className="flex justify-between">
-            <span>Retorno Total Liberado (130%):</span>
+            <span>Retorno Total do Bot (130%):</span>
             <span className="text-[#D4AF37] font-bold">{maxReturn} eCoin</span>
           </div>
           <div className="flex justify-between">
-            <span>Margem Direta de Lucro (+30%):</span>
+            <span>Lucro dos 100% esperado (+30%):</span>
             <span className="text-emerald-400 font-bold">+{profitMargin} eCoin</span>
           </div>
         </div>

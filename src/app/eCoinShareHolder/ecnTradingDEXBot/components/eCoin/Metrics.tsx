@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import UserStaking from './Metrics/UserStaking';
-import UserShare from './Metrics/UserShare';
-import UserProfitCapacity from './Metrics/UserProfitCapacity';
+import UserStaking from '../Metrics/eCoin/UserStaking';
+import UserShare from '../Metrics/eCoin/UserShare';
+import UserProfitCapacity from '../Metrics/eCoin/UserProfitCapacity';
 
 interface MetricsProps {
   allocatedAssets?: number;

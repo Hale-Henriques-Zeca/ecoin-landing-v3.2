@@ -136,7 +136,7 @@ export default function AddMarginModal({
         </button>
 
         <h2 className="text-base font-bold text-[#D4AF37] mb-1 flex items-center gap-2">
-          Adicionar Margem (PM) — {displayPair}
+          Adicionar Margin (BTM) — {displayPair}
         </h2>
         <p className="text-xs text-gray-400 mb-4">
           Aumente sua retenção de eCoin para expandir a participação de mercado no pool de liquidez do robô.

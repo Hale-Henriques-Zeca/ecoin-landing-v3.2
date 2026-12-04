@@ -24,7 +24,7 @@ export default function StakeEcoinCard({
           <div className="p-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-lg text-yellow-400">
             <Coins className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold text-gray-200">Staking E-Coin (PPP)</span>
+          <span className="text-xs font-bold text-gray-200">Staking E-Coin (BTM)</span>
         </div>
         {onInfoClick && (
           <button
@@ -39,7 +39,7 @@ export default function StakeEcoinCard({
 
       <div className="bg-[#0B0E14] p-3 rounded-xl border border-gray-800 mb-3">
         <div className="flex justify-between items-baseline mb-1">
-          <span className="text-[10px] text-gray-400">Total Alocado em Stake</span>
+          <span className="text-[10px] text-gray-400">Total Bot Trading Margin (BTM) em Stake</span>
           <span className="text-xs font-semibold text-yellow-400">
             {poolSharePercent}% Cota
           </span>
@@ -54,7 +54,7 @@ export default function StakeEcoinCard({
 
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px] text-gray-400 leading-tight">
-          Sua fatia do pool determina o peso nos lucros diários do ecossistema.
+          Sua fatia do pool (BTM) determina o peso nos lucros diários do seu bot.
         </p>
         {onStakeMore && (
           <button
@@ -63,7 +63,7 @@ export default function StakeEcoinCard({
             type="button"
           >
             <Plus className="w-3.5 h-3.5 stroke-[3]" />
-            <span>Alocar Mais</span>
+            <span>Alocar Mais (BTM)</span>
           </button>
         )}
       </div>

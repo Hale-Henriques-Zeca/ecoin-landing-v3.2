@@ -16,17 +16,17 @@ export default function CSInfoModal({ isOpen, onClose }: Props) {
         <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-white">
           <X className="w-5 h-5" />
         </button>
-        <h3 className="text-lg font-bold text-emerald-400 mb-2">Profit Capacity (PC) / Commitment Seal (CS)</h3>
+        <h3 className="text-lg font-bold text-emerald-400 mb-2">Bot Gas (BG)</h3>
         <p className="text-sm text-gray-300 leading-relaxed mb-3">
-          O **Commitment Seal (CS) ou Profit Capacity (PC)** - representa a capacidade máxima de lucro que o seu robô pode gerar neste ciclo de mineração/arbitragem.
+          O **Bot Gas (BG)** - E o combustivel que o bot usa para gerar lucros e ao mesmo tempo (BG) representa a capacidade máxima de lucro que o seu robô pode gerar neste ciclo de mineração/arbitragem.
         </p>
         <ul className="text-xs text-gray-300 list-disc list-inside space-y-1.5 mb-4">
           <li><strong>Regra de Teto:</strong> 100 USDT = 130 USDT de Capacidade Máxima de Lucro (130%).</li>
-          <li><strong>Consumo Automático:</strong> Conforme o robô gera lucros reais, o selo é consumido.</li>
-          <li><strong>Encerramento do Bot:</strong> Quando a capacidade esgota (100%), o bot é finalizado automaticamente e movido para a aba de <em>Stopped Bots</em>.</li>
+          <li><strong>Consumo Automático:</strong> Conforme o robô gera lucros reais, o Bot Gas (BG) é consumido.</li>
+          <li><strong>Encerramento do Bot:</strong> Quando o seu Bot Gas (BG) esgota (100%), o bot é finalizado automaticamente e movido para a aba de <em>Stopped Bots</em>.</li>
         </ul>
         <p className="text-xs text-emerald-400/90 font-medium">
-          Dica: Você pode utilizar o botão <strong>Add Capacity</strong> para recarregar a margem antes que o robô seja pausado.
+          Dica: Você pode utilizar o botão <strong>+ Add Bot Gas (BG)</strong> para recarregar mais Gas do bot antes que o robô seja pausado autonaticamente.
         </p>
         <button
           onClick={onClose}

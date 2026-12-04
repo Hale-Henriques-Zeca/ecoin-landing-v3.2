@@ -1,4 +1,4 @@
-import { BotMarket } from '../../types/ecnTrading';
+import { BotMarket } from '../../../types/ecnTrading';
 
 export const BOT_MARKETS: BotMarket[] = [
   {

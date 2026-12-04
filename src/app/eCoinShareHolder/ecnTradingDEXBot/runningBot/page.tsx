@@ -130,7 +130,7 @@ export default function RunningBotPage() {
       {/* Cabeçalho de Navegação */}
       <h1 className="text-xl font-bold text-[#D4AF37] mb-1">Meus Robôs Ativos</h1>
       <p className="text-xs text-gray-400 mb-5">
-        Acompanhe a performance em tempo real, gerencie margens e expanda sua capacidade de lucro.
+        Acompanhe a performance em tempo real, gerencie margens e expanda sua capacidade de lucro pelo Bot Gas (BG).
       </p>
 
       {/* Seletor de Tabs (LIVE / STOPPED) */}

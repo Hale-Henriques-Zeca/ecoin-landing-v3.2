@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { HelpCircle, ArrowLeft, Lock } from 'lucide-react';
-import { parseUnits } from 'viem';
+import { parseUnits, formatUnits } from 'viem';
 import { useAccount, useReadContract } from 'wagmi';
 
 import { CONTRACTS } from '@/lib/contracts/contracts';
@@ -14,6 +14,18 @@ import { useTransactionStateeDollar } from '@/hooks/eDollarMining/useTransaction
 import TxButton from '@/components/TxButton';
 import PPPInfoModal from '../../components/eDollar/PPPInfoModal';
 import CSInfoModal from '../../components/eDollar/CSInfoModal';
+
+const ERC20_BALANCE_ABI = [
+  {
+    name: 'balanceOf',
+    type: 'function',
+    stateMutability: 'view',
+    inputs: [{ name: 'account', type: 'address' }],
+    outputs: [{ type: 'uint256' }],
+  },
+] as const;
+
+const BSC_USDT_FALLBACK = '0x55d398326f99059fF775485246999027B3197955' as const;
 
 function useSafeNumberInput(initial = '') {
   const [value, setValue] = useState(initial);
@@ -45,6 +57,14 @@ export default function Stable({ market }: StableProps) {
   const [showPPPInfo, setShowPPPInfo] = useState(false);
   const [showCSInfo, setShowCSInfo] = useState(false);
 
+  // Estado independente para o botão de Stake (não bloqueia a Seção 2)
+  const [stakeTxStatus, setStakeTxStatus] = useState<
+    'idle' | 'wallet' | 'confirming' | 'success' | 'error'
+  >('idle');
+  const [justStaked, setJustStaked] = useState(false);
+  const stakeHandledRef = useRef(false);
+  const gasHandledRef = useRef(false);
+
   // Seleção automática inicial com base no slug do mercado
   const normalizedMarket = market.toLowerCase();
   const initialToken: 'USDT' | 'EUSD' =
@@ -57,6 +77,30 @@ export default function Stable({ market }: StableProps) {
   // Inputs Controlados
   const stakeInput = useSafeNumberInput('10000');
   const csInput = useSafeNumberInput('100');
+
+  // Endereços dos Tokens USDT e EUSD
+  const registry = CONTRACTS as Record<string, `0x${string}` | undefined>;
+  const usdtAddress = registry.USDT ?? BSC_USDT_FALLBACK;
+  const eusdAddress = registry.EUSD ?? registry.E_USD ?? registry.EDOLLAR;
+
+  // Leitura On-Chain do Saldo em Carteira (USDT e EUSD)
+  const { data: rawUsdtBalance, refetch: refetchUsdt } = useReadContract({
+    address: usdtAddress,
+    abi: ERC20_BALANCE_ABI,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+    chainId: 56,
+    query: { enabled: Boolean(address && usdtAddress) },
+  });
+
+  const { data: rawEusdBalance, refetch: refetchEusd } = useReadContract({
+    address: eusdAddress,
+    abi: ERC20_BALANCE_ABI,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+    chainId: 56,
+    query: { enabled: Boolean(address && eusdAddress) },
+  });
 
   // Leitura On-Chain do Contrato eDollarEcGasSale
   const { data: usdtEnabled } = useReadContract({
@@ -73,30 +117,74 @@ export default function Stable({ market }: StableProps) {
     chainId: 56,
   });
 
-  const isStakeActive = Boolean(mining.stakeActive ?? Number(mining.userStake) > 0);
+  const isStakeActive = Boolean(
+    mining.stakeActive || Number(mining.userStake) > 0 || justStaked
+  );
   const isSystemActive = csToken === 'USDT' ? Boolean(usdtEnabled) : Boolean(eusdEnabled);
   const isCanActivate = isSystemActive && isStakeActive;
 
-  // Sincronização de Transações
+  // Sincronização independente do Staking (Seção 1)
   useEffect(() => {
-    if (gas.gasPending || mining.stakePending) {
-      txState.setState('confirming');
+    if (mining.stakePending) {
+      stakeHandledRef.current = false;
+      setStakeTxStatus('confirming');
     }
-  }, [gas.gasPending, mining.stakePending, txState]);
+  }, [mining.stakePending]);
 
   useEffect(() => {
-    if (gas.gasConfirmed || mining.stakeConfirmed) {
-      txState.setState('success');
-      const timer = setTimeout(() => txState.setState('idle'), 2000);
+    if (mining.stakeConfirmed && !stakeHandledRef.current) {
+      stakeHandledRef.current = true;
+      setJustStaked(true);
+      setStakeTxStatus('success');
+      (mining as { refetch?: () => void }).refetch?.();
+
+      const timer = setTimeout(() => {
+        setStakeTxStatus('idle');
+      }, 900);
       return () => clearTimeout(timer);
     }
-  }, [gas.gasConfirmed, mining.stakeConfirmed, txState]);
+  }, [mining]);
 
-  // Cálculos de Staking (PM)
+  // Sincronização exclusiva do ecGas (Seção 2) com reset imediato
+  useEffect(() => {
+    if (gas.gasPending) {
+      gasHandledRef.current = false;
+      txState.setState('confirming');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gas.gasPending]);
+
+  useEffect(() => {
+    if (gas.gasConfirmed && !gasHandledRef.current) {
+      gasHandledRef.current = true;
+      txState.setState('success');
+      refetchUsdt();
+      refetchEusd();
+
+      const timer = setTimeout(() => {
+        txState.setState('idle');
+      }, 900);
+      return () => clearTimeout(timer);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gas.gasConfirmed]);
+
+  // Cálculos de Staking (PM — Seção 1)
   const walletBal = Number(mining.walletBalance ?? 0);
   const setStakePercentage = (pct: number) => {
     const val = (walletBal * pct) / 100;
-    stakeInput.setValue(val > 0 ? val.toString() : '0');
+    stakeInput.setValue(val > 0 ? Number(val.toFixed(6)).toString() : '0');
+  };
+
+  // Cálculos de Saldo e Percentagem do Bot Gas (CS — Seção 2)
+  const usdtWalletBal = rawUsdtBalance ? Number(formatUnits(rawUsdtBalance, 18)) : 0;
+  const eusdWalletBal = rawEusdBalance ? Number(formatUnits(rawEusdBalance, 18)) : 0;
+  const activeCsWalletBal = csToken === 'USDT' ? usdtWalletBal : eusdWalletBal;
+
+  const setCsPercentage = (pct: number) => {
+    if (!isCanActivate) return;
+    const val = (activeCsWalletBal * pct) / 100;
+    csInput.setValue(val > 0 ? Number(val.toFixed(6)).toString() : '0');
   };
 
   const handleRetainStake = async () => {
@@ -105,12 +193,16 @@ export default function Stable({ market }: StableProps) {
       return;
     }
     try {
-      txState.setState('wallet');
+      stakeHandledRef.current = false;
+      setStakeTxStatus('wallet');
       await mining.stake(stakeInput.normalizedValue);
-      txState.setState('submitted');
+      setJustStaked(true);
+      setStakeTxStatus('success');
+      setTimeout(() => setStakeTxStatus('idle'), 900);
     } catch (err) {
       console.error('Erro na retenção de eCoin (Pool Stable):', err);
-      txState.setState('error');
+      setStakeTxStatus('error');
+      setTimeout(() => setStakeTxStatus('idle'), 1500);
     }
   };
 
@@ -126,6 +218,7 @@ export default function Stable({ market }: StableProps) {
     }
 
     try {
+      gasHandledRef.current = false;
       txState.setState('wallet');
       const parsed = parseUnits(csInput.normalizedValue, 18);
 
@@ -135,17 +228,18 @@ export default function Stable({ market }: StableProps) {
         await gas.buyGasEUSD(parsed);
       }
 
-      txState.setState('submitted');
+      txState.setState('idle');
       router.push('/eCoinShareHolder/ecnTradingDEXBot/runningBot');
     } catch (err) {
-      console.error('Erro na aquisição do CS Stable / Ativação do Bot:', err);
+      console.error('Erro na aquisição do ecGas Stable / Ativação do Bot:', err);
       txState.setState('error');
+      setTimeout(() => txState.setState('idle'), 1500);
     }
   };
 
   const csVal = Number(csInput.normalizedValue);
-  const maxCapacity = (csVal * 1.3).toFixed(2);
-  const profitCap = (csVal * 0.3).toFixed(2);
+  const maxCapacity = (csVal * 1.3).toFixed(10);
+  const profitCap = (csVal * 0.3).toFixed(10);
 
   return (
     <div className="min-h-screen bg-[#0B0E14] text-white pb-24 px-4 pt-4">
@@ -183,7 +277,7 @@ export default function Stable({ market }: StableProps) {
       <div className="bg-[#12181F] border border-emerald-500/20 rounded-2xl p-4 mb-5 shadow-lg">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold text-white">1. Alocar Margem de Lucros (PM)</span>
+            <span className="text-sm font-bold text-white">1. Alocar Bot Trading Margin (BTM)</span>
             <button
               onClick={() => setShowPPPInfo(true)}
               className="text-emerald-400 hover:text-emerald-300 cursor-pointer"
@@ -242,9 +336,16 @@ export default function Stable({ market }: StableProps) {
 
         <button
           onClick={handleRetainStake}
-          className="w-full py-2.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold rounded-xl text-xs transition cursor-pointer"
+          disabled={stakeTxStatus === 'wallet' || stakeTxStatus === 'confirming'}
+          className="w-full py-2.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
         >
-          Confirmar Retenção de eCoin (Stake)
+          {stakeTxStatus === 'wallet'
+            ? 'Assinando na Carteira...'
+            : stakeTxStatus === 'confirming'
+            ? 'Confirmando Stake...'
+            : stakeTxStatus === 'success'
+            ? '✓ Stake Confirmado!'
+            : 'Confirmar Retenção de eCoin (Stake)'}
         </button>
       </div>
 
@@ -252,7 +353,7 @@ export default function Stable({ market }: StableProps) {
       <div className="bg-[#12181F] border border-emerald-500/20 rounded-2xl p-4 mb-6 shadow-lg">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold text-white">2. Buy Profit Capacity (CS)</span>
+            <span className="text-sm font-bold text-white">2. Buy Bot Gas (ecGas)</span>
             <button
               onClick={() => setShowCSInfo(true)}
               className="text-emerald-400 hover:text-emerald-300 cursor-pointer"
@@ -265,7 +366,7 @@ export default function Stable({ market }: StableProps) {
         {!isStakeActive && (
           <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2 text-amber-400 text-xs">
             <Lock size={16} className="shrink-0" />
-            <span>Efetue o stake de eCoin na Seção 1 para habilitar a emissão do Selo (CS).</span>
+            <span>Efetue o stake de eCoin na Seção 1 para habilitar a emissão do Bot Gas (ecGas).</span>
           </div>
         )}
 
@@ -295,18 +396,39 @@ export default function Stable({ market }: StableProps) {
           </button>
         </div>
 
-        <label className="text-xs text-gray-400 block mb-1">
-          Valor do Commitment Seal ({csToken})
-        </label>
-        <input
-          inputMode="decimal"
-          type="text"
-          value={csInput.value}
-          onChange={(e) => csInput.onChange(e.target.value)}
-          disabled={!isCanActivate}
-          placeholder="0.00"
-          className="w-full bg-[#0B0E14] border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-emerald-400 focus:outline-none focus:border-emerald-500 mb-3 disabled:opacity-40"
-        />
+        <div className="flex justify-between items-center text-[11px] text-gray-400 mb-1">
+          <span>Valor do Bot Gas ({csToken})</span>
+          <span className="text-emerald-400 font-bold">
+            Disponível: {activeCsWalletBal.toLocaleString('en-US', { maximumFractionDigits: 4 })} {csToken}
+          </span>
+        </div>
+
+        <div className="relative mb-3">
+          <input
+            inputMode="decimal"
+            type="text"
+            value={csInput.value}
+            onChange={(e) => csInput.onChange(e.target.value)}
+            disabled={!isCanActivate}
+            placeholder="0.00"
+            className="w-full bg-[#0B0E14] border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-emerald-400 focus:outline-none focus:border-emerald-500 disabled:opacity-40"
+          />
+          <span className="absolute right-3 top-3 text-xs font-bold text-gray-400">{csToken}</span>
+        </div>
+
+        <div className="flex justify-between gap-2 mb-4">
+          {[25, 50, 75, 100].map((pct) => (
+            <button
+              key={pct}
+              type="button"
+              disabled={!isCanActivate}
+              onClick={() => setCsPercentage(pct)}
+              className="flex-1 py-1.5 bg-gray-800 text-xs text-gray-300 rounded-lg hover:bg-emerald-500/20 hover:text-emerald-400 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {pct}%
+            </button>
+          ))}
+        </div>
 
         <div className="text-xs text-gray-400 space-y-1 mb-4 bg-[#0B0E14] p-3 rounded-xl border border-white/5">
           <div className="flex justify-between">
@@ -316,7 +438,7 @@ export default function Stable({ market }: StableProps) {
             </span>
           </div>
           <p className="text-[10px] text-gray-500 mt-1">
-            {csVal} {csToken} de CS libera até +{profitCap} {csToken} de margem direta de lucro via bot.
+            {csVal} {csToken} de ecGas libera até +{profitCap} {csToken} de lucro realizado via bot.
           </p>
         </div>
 
@@ -326,7 +448,7 @@ export default function Stable({ market }: StableProps) {
           idleText={
             !isStakeActive
               ? 'Stake Prévio Necessário'
-              : `Comprar CS & Activar Bot com ${csToken}`
+              : `Comprar ecGas & Activar Bot com ${csToken}`
           }
           className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-extrabold rounded-xl hover:brightness-110 shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           onClick={handleAcquireCSAndActivate}

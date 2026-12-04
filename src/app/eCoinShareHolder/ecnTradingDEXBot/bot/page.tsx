@@ -41,16 +41,16 @@ export default function BotPage() {
   return (
     <div className="min-h-screen bg-[#0B0E14] text-white pb-24 px-4 pt-6">
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-[#D4AF37]">E-Coin Profit Position</h1>
+        <h1 className="text-xl font-bold text-[#D4AF37]">E-Coin Profit AI Position</h1>
         <p className="text-xs text-gray-400 mt-1">
-          Activate your profit position with AI trading robots and share real results.
+          Position your E-Coin Trading Margin in the ecnTrading AI robots Machine and share real results.
         </p>
       </div>
 
       <div className="bg-gradient-to-r from-[#D4AF37]/15 via-amber-950/30 to-emerald-900/20 border border-[#D4AF37]/25 rounded-2xl p-4 mb-6">
         <h2 className="text-base font-semibold text-[#D4AF37]">Stake. Trade. Earn. Grow.</h2>
         <p className="text-xs text-gray-300 mt-1">
-          Selecione o mercado desejado para alocar a sua Margem de Lucros (PM) e adquirir Capacidade de Lucros (CS).
+          Selecione o mercado desejado para alocar a sua Bot Trading Margin (BTM) e Bot Gas (ecGas).
         </p>
       </div>
 

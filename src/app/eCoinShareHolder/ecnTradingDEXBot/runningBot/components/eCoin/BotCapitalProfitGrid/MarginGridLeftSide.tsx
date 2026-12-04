@@ -41,7 +41,7 @@ export default function MarginGridLeftSide({
       {/* Capital de Trading em eCoin */}
       <div>
         <span className="text-[10px] text-gray-400 block font-mono uppercase tracking-wider">
-          Capital de Trading (Profit Margin)
+          Bot Trading Margin (BTM)
         </span>
         <span className="text-lg font-extrabold text-white block my-0.5 font-mono">
           {staked.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} eCoin
@@ -58,7 +58,7 @@ export default function MarginGridLeftSide({
           onClick={() => onOpenAddMargin(bot)}
           className="text-[10px] bg-[#D4AF37]/20 text-[#D4AF37] font-bold px-3 py-1.5 rounded-lg hover:bg-[#D4AF37]/30 border border-[#D4AF37]/30 transition-all flex-1 text-center cursor-pointer"
         >
-          + Add Margin
+          + Add Margin (BTM)
         </button>
 
         <button
@@ -66,7 +66,7 @@ export default function MarginGridLeftSide({
           onClick={() => onOpenRemoveMargin(bot)}
           className="text-[10px] bg-red-500/10 text-red-400 font-bold px-3 py-1.5 rounded-lg hover:bg-red-500/20 border border-red-500/20 transition-all flex-1 text-center cursor-pointer"
         >
-          - Remove Margin
+          - Remove Margin (BTM)
         </button>
       </div>
     </div>

@@ -39,7 +39,7 @@ export default function EDollarProfitGridRightSide({
     <div className="p-3 bg-gradient-to-br from-blue-950/70 to-indigo-950/50 border-l border-blue-500/20 flex flex-col justify-between">
       <div>
         <span className="text-[10px] text-blue-300 block font-mono uppercase tracking-wider">
-          Lucro Realizado (Profit)
+          Lucro Realizado Bot Profit
         </span>
         <span className="text-lg font-extrabold text-blue-400 block my-0.5 font-mono">
           {pendingEUSD.toFixed(9)} EUSD
@@ -56,7 +56,7 @@ export default function EDollarProfitGridRightSide({
           onClick={() => onOpenAddCapacity(bot)}
           className="text-[10px] bg-blue-600 text-white font-extrabold px-3 py-1.5 rounded-lg hover:bg-blue-500 shadow-sm transition-all flex-1 text-center cursor-pointer"
         >
-          + Add Capacity
+          + Add Bot Gas (ecGas)
         </button>
 
         <button
@@ -64,7 +64,7 @@ export default function EDollarProfitGridRightSide({
           onClick={() => onOpenWithdrawProfit(bot)}
           className="text-[10px] bg-[#D4AF37] text-black font-extrabold px-3 py-1.5 rounded-lg hover:bg-white shadow-sm transition-all flex-1 text-center cursor-pointer"
         >
-          Collect Profit
+          Collect Bot Profit (BP)
         </button>
       </div>
     </div>

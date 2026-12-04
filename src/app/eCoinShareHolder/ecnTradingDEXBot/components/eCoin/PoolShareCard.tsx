@@ -28,7 +28,7 @@ export default function PoolShareCard({
           <div className="p-1.5 bg-yellow-500/10 border border-yellow-500/30 rounded-lg text-yellow-400">
             <PieChart className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold text-gray-200">Participação no Pool (PPP)</span>
+          <span className="text-xs font-bold text-gray-200">Participação no Pool da sua (BTM)</span>
         </div>
         {onInfoClick && (
           <button 

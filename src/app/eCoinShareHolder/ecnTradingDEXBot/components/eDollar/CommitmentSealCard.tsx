@@ -2,8 +2,8 @@
 
 import { ShieldCheck, Info, ShoppingBag } from 'lucide-react';
 import { useAccount } from 'wagmi';
-import { useEcGas } from '@/hooks/useEcGas';
-import { useMiningStaking } from '@/hooks/useMiningStaking';
+import { useEcGas } from '@/hooks/eDollarMining/useEcGas';
+import { useMiningStakingeDollar } from '@/hooks/eDollarMining/useMiningStakingeDollar';
 
 interface CommitmentSealCardProps {
   csUsdtAmount?: number;
@@ -22,7 +22,7 @@ export default function CommitmentSealCard({
 }: CommitmentSealCardProps) {
   const { address } = useAccount();
   const gas = useEcGas(address);
-  const mining = useMiningStaking();
+  const mining = useMiningStakingeDollar();
 
   // Resolução de valores reativos: Props explícitas > Dados em tempo real dos Hooks
   const actualCsUsdt = csUsdtAmount ?? Number(gas.userGasFormatted || 0);
@@ -45,7 +45,7 @@ export default function CommitmentSealCard({
           <div className="p-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400">
             <ShieldCheck className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold text-gray-200">Commitment Seal (CS)</span>
+          <span className="text-xs font-bold text-gray-200">Bot Gas (BG)</span>
         </div>
         {onInfoClick && (
           <button
@@ -60,13 +60,13 @@ export default function CommitmentSealCard({
 
       <div className="grid grid-cols-2 gap-2 bg-[#0B0E14] p-3 rounded-xl border border-gray-800 mb-3">
         <div>
-          <span className="text-[10px] text-gray-400 block">Selo Adquirido</span>
+          <span className="text-[10px] text-gray-400 block">Bot Gas (BG) Adquirido</span>
           <span className="text-sm font-extrabold text-white">
             ${actualCsUsdt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT
           </span>
         </div>
         <div className="text-right">
-          <span className="text-[10px] text-gray-400 block">Teto de Mineração (130%)</span>
+          <span className="text-[10px] text-gray-400 block">Teto de lucros que o bot gera (130%)</span>
           <span className="text-sm font-extrabold text-emerald-400">
             ${actualMaxCapacity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT
           </span>
@@ -76,7 +76,7 @@ export default function CommitmentSealCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex-1">
           <div className="flex justify-between text-[10px] text-gray-400 mb-1">
-            <span>Uso da Capacidade</span>
+            <span>Uso do ecGas</span>
             <span className="text-emerald-400 font-semibold">{usagePercent.toFixed(1)}%</span>
           </div>
           <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
@@ -94,7 +94,7 @@ export default function CommitmentSealCard({
             type="button"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Comprar CS</span>
+            <span>Comprar ecGas</span>
           </button>
         )}
       </div>

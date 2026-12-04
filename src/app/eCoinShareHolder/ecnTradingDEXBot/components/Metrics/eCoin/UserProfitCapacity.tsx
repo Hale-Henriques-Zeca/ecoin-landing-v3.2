@@ -108,10 +108,10 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
       <div className="flex items-center justify-between gap-1.5 text-xs text-gray-400 mb-1">
         <div className="flex items-center gap-1.5">
           <Zap className="w-4 h-4 text-[#D4AF37]" />
-          <span className="font-semibold">Capacidade de Lucros (PC) Restante</span>
+          <span className="font-semibold">Bot Gas (ecGas) Restante</span>
         </div>
         <span className="text-[10px] font-bold text-[#D4AF37] font-mono">
-          CS • eCoin
+          Bot Gas • eCoin
         </span>
       </div>
 
@@ -127,7 +127,7 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2 text-white/50 text-xs uppercase">
             <TrendingUp size={14} />
-            <span>Progresso do Teto PC (130%)</span>
+            <span>Progresso do Teto Profit Capacity (130%)</span>
           </div>
 
           <span className="text-white text-xs font-bold">
@@ -149,7 +149,7 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
 
         <div className="mt-2.5 flex justify-between text-[10px] text-white/30">
           <span>0%</span>
-          <span>Esgotamento da Capacidade de Lucro</span>
+          <span>Esgotamento do Bot Gas (ecGas)</span>
           <span>100% (Teto ROI)</span>
         </div>
       </div>
@@ -182,12 +182,12 @@ export default function UserProfitCapacity(props: UserProfitCapacityProps) {
 
             <p className="text-[11px] text-white/40 mt-1 leading-relaxed">
               {remainingCapacity <= 0
-                ? 'Os Lucros do Bot ecnTrading excederam a sua capacidade de Lucros em eCoin. Recarregue a sua capacidade (CS) em eCoin para continuar a receber lucros.'
+                ? "Os Lucros do Bot ecnTrading excederam a sua capacidade de Lucros (ecGas). Recarregue mais ecGas para continuar a receber lucros ou conecte a sua carteira."
                 : willMine
-                ? 'Capacidade de Lucro (PC) em eCoin disponível para crédito regular dos lucros dos bots eCoin & BuyBack.'
-                : stakeActive
-                ? 'Adquira mais Capacidade de Lucro (PC) em eCoin para retomar o recebimento dos rendimentos.'
-                : 'Ative sua posição de Shareholder e ou ecnTrader em eCoin para liberar o recebimento.'}
+                  ? "Bot Gas (ecGas) disponível para crédito regular dos lucros do bot ativo."
+                  : stakeActive
+                    ? "Adquira mais ecGas para retomar o recebimento dos rendimentos."
+                    : "Ative sua posição de Shareholder e ou ecnTrader para liberar o recebimento."}
             </p>
           </div>
         </div>

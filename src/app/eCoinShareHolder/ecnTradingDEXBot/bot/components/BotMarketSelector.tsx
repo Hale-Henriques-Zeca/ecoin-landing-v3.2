@@ -41,7 +41,7 @@ export default function BotMarketSelector() {
           <EcoinBotCard
             id="ecoin-usdt"
             pair="E-COIN / USDT"
-            description="Arbitragem algorítmica exclusiva em eCoin com capacidade CS em eCoin."
+            description="Arbitragem algorítmica exclusiva em eCoin com teto de lucro em eCoin."
             icon="👑"
             isHot
           />
@@ -52,7 +52,7 @@ export default function BotMarketSelector() {
           <BuyBackBotCard
             id="buyback-ecoin"
             pair="BUYBACK / E-COIN"
-            description="Motor inteligente de recompra e sustentação de liquidez com capacidade CS em eCoin."
+            description="Motor inteligente de recompra e sustentação de liquidez com teto de lucro em eCoin."
             icon="🔄"
             isHot
           />
@@ -63,7 +63,7 @@ export default function BotMarketSelector() {
           <EDollarBotCard
             id="edollar-usdt"
             pair="E-USD / USDT"
-            description="Liquidez sintética eDollar com teto de lucro CS em E-USD."
+            description="Liquidez sintética eDollar com teto de lucro em E-USD."
             icon="💠"
             isHot
           />
@@ -74,7 +74,7 @@ export default function BotMarketSelector() {
           <EcoinUSDTBotCard
             id="usdt-eusd"
             pair="USDT / E-USD"
-            description="Execução de alta frequência em paridade dólar com selo CS em USDT."
+            description="Execução de alta frequência em paridade dólar com teto de lucro em USDT."
             icon="💵"
             isHot
           />
