@@ -140,7 +140,7 @@ export default function WhyEcnTrading() {
       <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 border border-[#D4AF37]/30 rounded-3xl p-6 sm:p-10 shadow-2xl space-y-8">
         <div>
           <h3 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
-            <span>⚙️</span> Como Funciona o Ciclo de Lucro (PPP & PC)
+            <span>⚙️</span> Como Funciona o Ciclo de Lucro (BTM & ecGas)
           </h3>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
             Transparência total na alocação de fundos para trading e sistema de comunidade
@@ -150,30 +150,36 @@ export default function WhyEcnTrading() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-black/60 p-5 rounded-2xl border border-slate-800 space-y-2">
             <span className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider">Passo 1</span>
-            <h4 className="font-bold text-white text-base">Profit Pool Position (PPP) ou Simplesmente Profit Margin (PM)</h4>
+            <h4 className="font-bold text-white text-base">Bot Trading Marin (BTM)</h4>
             <p className="text-xs text-slate-400">
-              O usuário compra eCoin no mercado e retém no Profit Pool para obter sua **Margem de Lucro (ML / PM)**.
+              O usuário compra eCoin no mercado e retém no Profit Pool para obter sua **Bot Trading Margin (BTM)**.
             </p>
           </div>
 
           <div className="bg-black/60 p-5 rounded-2xl border border-slate-800 space-y-2">
             <span className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider">Passo 2</span>
-            <h4 className="font-bold text-white text-base">Profit Capacity (PC) + 30%</h4>
+            <h4 className="font-bold text-white text-base">100% Bot Gas (ecGas) + 30% Lucro dos 100% do Bot Gas - Total 130%</h4>
             <p className="text-xs text-slate-400">
-              Ao adquirir o Profit Capacity, garante-se **30% de lucro líquido** (total de 130% retornado juntamente com o capital inicial):
+              Ao adquirir o Bot Gas, garante-se **30% de lucro líquido** (total de 130% retornado juntamente com o capital inicial):
             </p>
             <ul className="text-xs text-emerald-400 font-mono space-y-1 pt-1">
+              <li>• $0.0001 depositado ➔ obtém **$0.000130**</li>
+              <li>• $0.100 depositado ➔ obtém **$0.130**</li>
               <li>• $1.00 depositado ➔ obtém **$1.30**</li>
               <li>• $10.00 depositados ➔ obtém **$13.00**</li>
               <li>• $100.00 depositados ➔ obtém **$130.00**</li>
+              <li>• $1000.00 depositados ➔ obtém **$1300.00**</li>
+              <li>• $10.000.00 depositados ➔ obtém **$13.000.00**</li>
+              <li>• $100.000.00 depositados ➔ obtém **$130.000.00**</li>
+              <li>• $1.000.000.00 depositados ➔ obtém **$1.300.000.00**</li>
             </ul>
           </div>
 
           <div className="bg-black/60 p-5 rounded-2xl border border-slate-800 space-y-2">
             <span className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider">Passo 3</span>
-            <h4 className="font-bold text-white text-base">Divisão dos 100% da Compra do PC</h4>
+            <h4 className="font-bold text-white text-base">Divisão dos 100% da Compra do ecGas</h4>
             <p className="text-xs text-slate-400">
-              De todo valor que entra no ecossistem pelas compra ou emissão de Profit Capacity (PC):
+              De todo valor que entra no ecossistem pelas compra ou emissão de Profit Capacity (PC) ou Bot Gas (ecGas):
             </p>
             <ul className="text-xs text-slate-300 font-mono space-y-1 pt-1">
               <li>• <strong className="text-amber-400">20%</strong> ➔ Pool de Referência (comunidade em 3 Níveis)</li>
@@ -183,14 +189,14 @@ export default function WhyEcnTrading() {
         </div>
 
         <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4 text-xs sm:text-sm text-emerald-200">
-          💡 <strong>Segurança e lucros já Garantida:</strong> Você não precisa se preocupar com as oscilações do mercado. O Capital Pool é dimensionado para que o <strong>ecnTrading DEX Bot</strong> opere nas DEXs e entregue os lucros a todos de acordo com sua ML e PC.
+          💡 <strong>Segurança e lucros já Garantida:</strong> Você não precisa se preocupar com as oscilações do mercado, conhecimento previo mercado crypto. O Capital Pool é dimensionado para que o <strong>ecnTrading DEX Bot</strong> opere nas DEXs e entregue os lucros a todos de acordo com sua Bot Trading Margin (BTM) e Bot Gas (ecGas).
         </div>
 
         <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-800">
           <div className="flex items-center gap-3">
             <Coins className="w-6 h-6 text-[#D4AF37]" />
             <div className="text-xs text-slate-300">
-              <span>Ativos suportados nas operações do Robot de modo a evitar quedas influenciada por Bitcoin (BTC) e pois que tudo será entorno da eCoin como uma e unica moeda central nos pares de trading com o nosso ecnTrading Bot- assegurada com o sistema BuyBack & SellBack: </span>
+              <span>Ativos suportados nas operações do Robot de modo a evitar quedas influenciada por Bitcoin (BTC) e pois que tudo será entorno da eCoin como uma e unica moeda central nos pares de trading com o nosso ecnTrading Bot - assegurada com o sistema BuyBack & SellBack: </span>
               <strong className="text-white">eCoin, BNB, USDT e eDollar ($eDollar)</strong>
             </div>
           </div>

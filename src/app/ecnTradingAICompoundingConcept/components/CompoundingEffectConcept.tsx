@@ -37,11 +37,11 @@ export default function CompoundingEffectConcept() {
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-[#D4AF37]" />
             <h4 className="text-[#D4AF37] font-bold uppercase tracking-widest text-xs sm:text-sm">
-              Ciclo de Crescimento com Profit Capacity (PC)
+              Ciclo de Crescimento com Profit Capacity (ecGas)
             </h4>
         </div>
           <p className="text-xs text-gray-400 max-w-xl">
-          Com apenas <span className="text-white font-bold">5 USDT</span> iniciais em 10 sessões de mineração com recompra de Profit Capacity (PC)
+          Com apenas <span className="text-white font-bold">5 USDT</span> iniciais em 10 sessões de trading com o bot ecnTarading com recompra de Profit Capacity (ecGas) ou Bot Gas (ecGas)
           </p>
         </div>
 
@@ -56,7 +56,7 @@ export default function CompoundingEffectConcept() {
                   1
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Nível 1: Início (Com Profit Capacity (PC) de 5 USDT)</span>
+                  <span className="text-xs text-gray-400 block">Nível 1: Início (Com Profit Capacity (ecGas) de 5 USDT)</span>
                   <span className="text-sm font-bold text-white">5.00 USDT ➔ <span className="text-emerald-400">6.50 USDT</span></span>
                 </div>
               </div>
@@ -70,7 +70,7 @@ export default function CompoundingEffectConcept() {
                   2
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">6.50 USDT ➔ <span className="text-emerald-400">8.45 USDT</span></span>
                 </div>
               </div>
@@ -84,7 +84,7 @@ export default function CompoundingEffectConcept() {
                   3
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">8.45 USDT ➔ <span className="text-emerald-400">10.98 USDT</span></span>
                 </div>
               </div>
@@ -98,7 +98,7 @@ export default function CompoundingEffectConcept() {
                   4
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">10.98 USDT ➔ <span className="text-emerald-400">14.27 USDT</span></span>
                 </div>
               </div>
@@ -112,7 +112,7 @@ export default function CompoundingEffectConcept() {
                   5
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">14.27 USDT ➔ <span className="text-emerald-400">18.55 USDT</span></span>
                 </div>
               </div>
@@ -129,7 +129,7 @@ export default function CompoundingEffectConcept() {
                   6
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">18.55 USDT ➔ <span className="text-emerald-400">24.11 USDT</span></span>
                 </div>
               </div>
@@ -143,7 +143,7 @@ export default function CompoundingEffectConcept() {
                   7
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">24.11 USDT ➔ <span className="text-emerald-400">31.34 USDT</span></span>
                 </div>
               </div>
@@ -157,7 +157,7 @@ export default function CompoundingEffectConcept() {
                   8
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">31.34 USDT ➔ <span className="text-emerald-400">40.74 USDT</span></span>
                 </div>
               </div>
@@ -171,7 +171,7 @@ export default function CompoundingEffectConcept() {
                   9
                 </span>
                 <div>
-                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (PC)</span>
+                  <span className="text-xs text-gray-400 block">Re-compra de Profit Capacity (ecGas)</span>
                   <span className="text-sm font-bold text-white">40.74 USDT ➔ <span className="text-emerald-400">52.96 USDT</span></span>
                 </div>
               </div>
@@ -197,13 +197,13 @@ export default function CompoundingEffectConcept() {
         {/* Caixa Informativa de Destaque 130% */}
         <div className="p-4 bg-gradient-to-r from-amber-500/10 via-yellow-500/5 to-transparent border border-[#D4AF37]/30 rounded-2xl text-center">
           <p className="text-xs sm:text-sm font-bold text-[#D4AF37]">
-            O múltiplo ou a percentagem final sempre é e será 130% de toda compra de Profit Capacity (PC).
+            O múltiplo ou a percentagem final sempre é e será 130% de toda compra de Profit Capacity (ecGas).
           </p>
         </div>
 
         {/* Texto Explicativo de Rodapé */}
         <div className="p-5 bg-white/[0.02] border border-white/5 rounded-2xl text-xs text-gray-300 leading-relaxed text-center sm:text-left">
-          Então este é como fazer crescer o seu retorno ou capacidade de Lucro (PC) até um número grande começando de <strong className="text-white">5 USDT</strong> em que apenas em 10 sessões de Trading com a ecnTrading AI Bot gerariam mais de <strong className="text-[#D4AF37]">68 USDT</strong>. Nem robôs de trading comuns fazem isso. Não fique por de trás, este bot ecnTrading da moeda eCoin veio para criar valor do seu token, liquidez e mudanças de vida pessoal do mundo crypto. Acordamos pra isto. <strong className="text-[#D4AF37]">eCoin pra sempre.</strong>
+          Então este é como fazer crescer o seu retorno ou capacidade de Lucro (ecGas) até um número grande começando de <strong className="text-white">5 USDT</strong> em que apenas em 10 sessões de Trading com a ecnTrading AI Bot gerariam mais de <strong className="text-[#D4AF37]">68 USDT</strong>. Nem robôs de trading comuns fazem isso. Não fique por de trás, este bot ecnTrading da moeda eCoin veio para criar valor do seu token, liquidez e mudanças de vida pessoal do mundo crypto. Acordamos pra isto. <strong className="text-[#D4AF37]">eCoin pra sempre.</strong>
         </div>
       </div>
 
