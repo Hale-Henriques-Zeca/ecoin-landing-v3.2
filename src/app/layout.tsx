@@ -5,7 +5,7 @@ import { Providers } from "./providers";
 import { DexWalletProvider } from "@/contexts/DexWalletContext";
 import { Toaster } from "react-hot-toast";
 import TxToastStack from "@/components/TxToastStack";
-
+import AutoPageTranslator from "@/components/language/AutoPageTranslator";
 
 export const metadata: Metadata = {
   title: "E-Coin | EdenKingDom Coin",
@@ -20,22 +20,16 @@ export default function RootLayout({
   return (
     <html lang="pt">
       <body className="overflow-x-hidden">
-    <Providers>
-        <DexWalletProvider>
-
+        <Providers>
+          <AutoPageTranslator />
+          <DexWalletProvider>
             <Header />
-
-            <main className="pt-16">
-                {children}
-            </main>
-
+            <main className="pt-16">{children}</main>
             <TxToastStack />
-
             <Toaster position="bottom-center" />
-
-        </DexWalletProvider>
-    </Providers>
-</body>
+          </DexWalletProvider>
+        </Providers>
+      </body>
     </html>
   );
 }

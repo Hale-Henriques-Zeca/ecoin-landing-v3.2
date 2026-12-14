@@ -135,7 +135,11 @@ export default function LanguageSelector({
   };
 
   return (
-    <div ref={containerRef} className={`relative inline-block ${className}`}>
+    <div
+      ref={containerRef}
+      data-no-translate="true"
+      className={`relative inline-block ${className}`}
+    >
       <button
         type="button"
         onClick={() => setOpen(!open)}
