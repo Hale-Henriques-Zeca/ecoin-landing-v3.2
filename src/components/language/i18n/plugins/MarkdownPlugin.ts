@@ -1,4 +1,4 @@
-import { Plugin } from "../types/Plugin";
+import type { Plugin } from "../types/Plugin";
 
 interface MarkdownToken {
   token: string;
@@ -7,27 +7,25 @@ interface MarkdownToken {
 
 export default class MarkdownPlugin implements Plugin {
   public readonly name = "MarkdownPlugin";
-
   private tokens: MarkdownToken[] = [];
 
   beforeTranslate(text: string): string {
     this.tokens = [];
-
     let index = 0;
 
     const patterns = [
-      /```[\s\S]*?```/g,          // Code blocks
-      /`[^`\n]+`/g,               // Inline code
-      /\[[^\]]+\]\([^)]+\)/g,     // Links
-      /!\[[^\]]*\]\([^)]+\)/g,    // Images
-      /^#{1,6}\s.+$/gm,           // Headers
-      /^\s*[-*+]\s.+$/gm,         // Lists
-      /^\s*\d+\.\s.+$/gm,         // Ordered lists
-      /^\>\s.+$/gm,               // Quotes
-      /\*\*[^*]+\*\*/g,           // Bold
-      /\*[^*]+\*/g,               // Italic
-      /~~[^~]+~~/g,               // Strike
-      /^---$/gm,                  // Separator
+      /```[\s\S]*?```/g,
+      /`[^`\n]+`/g,
+      /\[[^\]]+\]\([^)]+\)/g,
+      /!\[[^\]]*\]\([^)]+\)/g,
+      /^#{1,6}\s.+$/gm,
+      /^\s*[-*+]\s.+$/gm,
+      /^\s*\d+\.\s.+$/gm,
+      /^\>\s.+$/gm,
+      /\*\*[^*]+\*\*/g,
+      /\*[^*]+\*/g,
+      /~~[^~]+~~/g,
+      /^---$/gm,
     ];
 
     let protectedText = text;
@@ -35,12 +33,7 @@ export default class MarkdownPlugin implements Plugin {
     for (const pattern of patterns) {
       protectedText = protectedText.replace(pattern, (match) => {
         const token = `__MARKDOWN_${index++}__`;
-
-        this.tokens.push({
-          token,
-          original: match,
-        });
-
+        this.tokens.push({ token, original: match });
         return token;
       });
     }
@@ -50,14 +43,9 @@ export default class MarkdownPlugin implements Plugin {
 
   afterTranslate(text: string): string {
     let result = text;
-
     for (const item of this.tokens) {
-        result = result.replaceAll(
-            item.token,
-            item.original
-        );
+      result = result.split(item.token).join(item.original);
     }
-
     return result;
   }
 

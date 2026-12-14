@@ -140,7 +140,7 @@ export default function WhyEcnTrading() {
       <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 border border-[#D4AF37]/30 rounded-3xl p-6 sm:p-10 shadow-2xl space-y-8">
         <div>
           <h3 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
-            <span>⚙️</span> Como Funciona o Ciclo de Lucro (BTM & ecGas)
+            <span>⚙️</span> Como Funciona o bot ecnTrading com os Ciclos de margin e Lucro (BTM & ecGas)
           </h3>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
             Transparência total na alocação de fundos para trading e sistema de comunidade
@@ -177,7 +177,7 @@ export default function WhyEcnTrading() {
 
           <div className="bg-black/60 p-5 rounded-2xl border border-slate-800 space-y-2">
             <span className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider">Passo 3</span>
-            <h4 className="font-bold text-white text-base">Divisão dos 100% da Compra do ecGas</h4>
+            <h4 className="font-bold text-white text-base">Divisão dos 100% da Compras do ecGas</h4>
             <p className="text-xs text-slate-400">
               De todo valor que entra no ecossistem pelas compra ou emissão de Profit Capacity (PC) ou Bot Gas (ecGas):
             </p>

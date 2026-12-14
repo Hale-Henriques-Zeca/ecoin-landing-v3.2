@@ -99,7 +99,7 @@ cached?: boolean;
 }
 
 // Lista padrão de provedores de IA universais
-const ALL_PROVIDERS = ['openai', 'gemini', 'claude', 'deepseek'];
+const ALL_PROVIDERS = ['openai'];
 
 // ============================================================================
 // 2. ENRICHED LANGUAGES DATASET (LANGUAGES_ULTRA)

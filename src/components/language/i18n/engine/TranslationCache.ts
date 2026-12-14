@@ -6,80 +6,87 @@
 import { CacheManager } from "../cache/CacheManager";
 
 export interface TranslationCacheEntry {
-  key: string;
-  text: string;
-  translation: string;
-  sourceLanguage: string;
-  targetLanguage: string;
-  createdAt: number;
+    key: string;
+    text: string;
+    translation: string;
+    sourceLanguage: string;
+    targetLanguage: string;
+    createdAt: number;
 }
 
 export class TranslationCache {
-  private readonly cache: CacheManager;
+    private readonly cache: CacheManager;
 
-  constructor() {
-    this.cache = new CacheManager();
-  }
+    constructor() {
+        this.cache = new CacheManager();
+    }
 
-  private buildKey(
-    text: string,
-    sourceLanguage: string,
-    targetLanguage: string
-  ): string {
-    return [
-      "translation",
-      sourceLanguage,
-      targetLanguage,
-      text.trim(),
-    ].join(":");
-  }
+    static createKey(
+        text: string,
+        sourceLanguage: string,
+        targetLanguage: string
+    ): string {
+        return [
+            "translation",
+            sourceLanguage.trim().toLowerCase(),
+            targetLanguage.trim().toLowerCase(),
+            text.trim(),
+        ].join(":");
+    }
 
-  async get(
-    text: string,
-    sourceLanguage: string,
-    targetLanguage: string
-  ): Promise<string | null> {
-    const key = this.buildKey(
-      text,
-      sourceLanguage,
-      targetLanguage
-    );
+    async get(
+        text: string,
+        sourceLanguage: string,
+        targetLanguage: string
+    ): Promise<string | null> {
+        const key = TranslationCache.createKey(
+            text,
+            sourceLanguage,
+            targetLanguage
+        );
 
-    const entry =
-      await this.cache.get<TranslationCacheEntry>(key);
+        const entry = await this.cache.get<TranslationCacheEntry>(key);
+        return entry?.translation ?? null;
+    }
 
-    return entry?.translation ?? null;
-  }
+    async set(
+        text: string,
+        translation: string,
+        sourceLanguage: string,
+        targetLanguage: string
+    ): Promise<void> {
+        const key = TranslationCache.createKey(
+            text,
+            sourceLanguage,
+            targetLanguage
+        );
 
-  async set(
-    text: string,
-    translation: string,
-    sourceLanguage: string,
-    targetLanguage: string
-  ): Promise<void> {
-    const key = this.buildKey(
-      text,
-      sourceLanguage,
-      targetLanguage
-    );
+        const entry: TranslationCacheEntry = {
+            key,
+            text,
+            translation,
+            sourceLanguage,
+            targetLanguage,
+            createdAt: Date.now(),
+        };
 
-    const entry: TranslationCacheEntry = {
-      key,
-      text,
-      translation,
-      sourceLanguage,
-      targetLanguage,
-      createdAt: Date.now(),
-    };
+        await this.cache.set(key, entry);
+    }
 
-    await this.cache.set(key, entry);
-  }
+    async has(
+        text: string,
+        sourceLanguage: string,
+        targetLanguage: string
+    ): Promise<boolean> {
+        const key = TranslationCache.createKey(
+            text,
+            sourceLanguage,
+            targetLanguage
+        );
+        return this.cache.has(key);
+    }
 
-  async has(key: string): Promise<boolean> {
-    return this.cache.has(key);
-  }
-
-  async clear(): Promise<void> {
-    await this.cache.clear();
-  }
+    async clear(): Promise<void> {
+        await this.cache.clear();
+    }
 }

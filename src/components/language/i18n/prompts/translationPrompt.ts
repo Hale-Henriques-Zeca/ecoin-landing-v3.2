@@ -1,7 +1,7 @@
-import { TranslationRequest } from '../types/Translation';
+import type { TranslationRequest } from "../types/TranslationRequest";
 
 export function buildTranslationPrompt(
-  request: TranslationRequest,
+  request: TranslationRequest & { category?: string },
   glossaryPromptRules: string
 ): string {
   return `You are the Official Translation Engine for EdenKingDom.
@@ -9,9 +9,9 @@ Your task is to translate the user text accurately while maintaining context, fo
 
 ${glossaryPromptRules}
 
-SOURCE LANGUAGE: ${request.sourceLanguage || 'Auto-detect'}
+SOURCE LANGUAGE: ${request.sourceLanguage || "Auto-detect"}
 TARGET LANGUAGE CODE: ${request.targetLanguage}
-CATEGORY/CONTEXT: ${request.category || 'General'}
+CATEGORY/CONTEXT: ${request.category || "General"}
 
 STRICT RULES:
 1. Return ONLY the translated string without any quotes, explanations, or wrapper JSON.

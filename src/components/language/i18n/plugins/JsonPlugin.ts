@@ -1,73 +1,38 @@
-import { Plugin } from "../types/Plugin";
+import type { Plugin } from "../types/Plugin";
 
 interface JsonToken {
-    token: string;
-    original: string;
+  token: string;
+  original: string;
 }
 
 export default class JsonPlugin implements Plugin {
+  public readonly name = "JsonPlugin";
+  private tokens: JsonToken[] = [];
 
-    public readonly name = "JsonPlugin";
+  beforeTranslate(text: string): string {
+    this.tokens = [];
+    let index = 0;
 
-    private tokens: JsonToken[] = [];
+    return text.replace(/"(.*?)"\s*:/g, (match) => {
+      const token = `__JSON_KEY_${index++}__`;
+      this.tokens.push({ token, original: match });
+      return token;
+    });
+  }
 
-    /**
-     * Protege estruturas JSON antes da tradução.
-     */
-    beforeTranslate(text: string): string {
-
-        this.tokens = [];
-
-        let index = 0;
-
-        return text.replace(
-            /"(.*?)"\s*:/g,
-            (match) => {
-
-                const token = `__JSON_KEY_${index++}__`;
-
-                this.tokens.push({
-                    token,
-                    original: match
-                });
-
-                return token;
-
-            }
-        );
-
+  afterTranslate(text: string): string {
+    let result = text;
+    for (const item of this.tokens) {
+      result = result.split(item.token).join(item.original);
     }
+    return result;
+  }
 
-    /**
-     * Restaura as chaves JSON.
-     */
-    afterTranslate(text: string): string {
+  getTokens(): JsonToken[] {
+    return this.tokens;
+  }
 
-        let result = text;
-
-        for (const item of this.tokens) {
-
-            result = result.replaceAll(
-                item.token,
-                item.original
-            );
-
-        }
-
-        return result;
-
-    }
-
-    getTokens(): JsonToken[] {
-
-        return this.tokens;
-
-    }
-
-    clear() {
-
-        this.tokens = [];
-
-    }
-
+  clear(): void {
+    this.tokens = [];
+  }
 }

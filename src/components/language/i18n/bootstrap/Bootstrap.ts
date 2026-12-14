@@ -1,6 +1,6 @@
 // ============================================================================
 // EDENKINGDOM AI TRANSLATION FRAMEWORK
-// Bootstrap
+// Bootstrap (OPENAI ONLY)
 // ============================================================================
 
 import BootstrapConfig from "./BootstrapConfig";
@@ -25,7 +25,6 @@ export interface BootstrapContext {
 
 export class Bootstrap {
   private initialized = false;
-
   private context!: BootstrapContext;
 
   initialize(): BootstrapContext {
@@ -34,17 +33,9 @@ export class Bootstrap {
     }
 
     const config = BootstrapConfig.load();
-
-    const storage = BootstrapStorage.initialize(
-      config
-    );
-
-    const cache = BootstrapCache.initialize(
-      config
-    );
-
+    const storage = BootstrapStorage.initialize(config);
+    const cache = BootstrapCache.initialize(config);
     const plugins = BootstrapPlugins.initialize();
-
     const events = BootstrapEvents.initialize();
 
     const services = BootstrapServices.initialize({
@@ -81,17 +72,13 @@ export class Bootstrap {
     };
 
     this.initialized = true;
-
     return this.context;
   }
 
   getContext(): BootstrapContext {
     if (!this.initialized) {
-      throw new Error(
-        "Framework ainda não inicializada."
-      );
+      throw new Error("Framework ainda não inicializada.");
     }
-
     return this.context;
   }
 
@@ -101,5 +88,4 @@ export class Bootstrap {
 }
 
 export const bootstrap = new Bootstrap();
-
 export default bootstrap;

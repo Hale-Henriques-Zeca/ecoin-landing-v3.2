@@ -1,8 +1,3 @@
-// ============================================================================
-// EDENKINGDOM AI TRANSLATION FRAMEWORK
-// Translation Pipeline
-// ============================================================================
-
 import { AIProvider } from "../providers/AIProvider";
 import { GlossaryService } from "../services/GlossaryService";
 import { TranslationCache } from "./TranslationCache";
@@ -11,6 +6,13 @@ export interface TranslationPipelineRequest {
     text: string;
     sourceLanguage: string;
     targetLanguage: string;
+    useCache?: boolean;
+    useGlossary?: boolean;
+}
+
+export interface TranslationPipelineResponse {
+    translatedText: string;
+    cached: boolean;
 }
 
 export interface TranslationPipelineDependencies {
@@ -20,11 +22,8 @@ export interface TranslationPipelineDependencies {
 }
 
 export class TranslationPipeline {
-
     private readonly provider: AIProvider;
-
     private readonly glossary: GlossaryService;
-
     private readonly cache: TranslationCache;
 
     constructor({
@@ -32,90 +31,54 @@ export class TranslationPipeline {
         glossary,
         cache,
     }: TranslationPipelineDependencies) {
-
         this.provider = provider;
         this.glossary = glossary;
         this.cache = cache;
-
     }
 
-    /**
-     * Executa uma tradução através do pipeline EdenKingdom.
-     */
     async execute({
         text,
         sourceLanguage,
         targetLanguage,
-    }: TranslationPipelineRequest): Promise<string> {
-
+        useCache = true,
+        useGlossary = true,
+    }: TranslationPipelineRequest): Promise<TranslationPipelineResponse> {
         if (!text.trim()) {
-            return text;
+            return { translatedText: text, cached: false };
         }
 
-        const source =
-            sourceLanguage.trim().toLowerCase();
+        const source = sourceLanguage.trim().toLowerCase();
+        const target = targetLanguage.trim().toLowerCase();
 
-        const target =
-            targetLanguage.trim().toLowerCase();
-
-        /**
-         * 1. Cache
-         */
-        const cacheKey =
-            TranslationCache.createKey(
-                text,
-                source,
-                target
-            );
-
-        const cached =
-            await this.cache.get(cacheKey);
-
-        if (cached) {
-            return cached.translated;
+        if (useCache) {
+            const cachedTranslation = await this.cache.get(text, source, target);
+            if (cachedTranslation) {
+                return {
+                    translatedText: cachedTranslation,
+                    cached: true,
+                };
+            }
         }
 
-        /**
-         * 2. Glossário
-         */
-        const glossaryEntries =
-            await this.glossary.getForTranslation(
-                source,
-                target,
-                text
-            );
+        const glossaryEntries = useGlossary
+            ? await this.glossary.getForTranslation(source, target, text)
+            : [];
 
-        /**
-         * 3. Provider
-         */
         if (!this.provider.enabled) {
-            throw new Error(
-                "EdenKingdom Translation Provider está desativado."
-            );
+            throw new Error("EdenKingdom OpenAI Provider está desativado.");
         }
 
-        /**
-         * 4. Tradução
-         */
-        const result =
-            await this.provider.translate(
-                text,
-                source,
-                target,
-                {
-                    glossary: glossaryEntries,
-                }
-            );
+        const result = await this.provider.translate(text, source, target, {
+            glossary: glossaryEntries,
+        });
 
-        /**
-         * 5. Cache
-         */
-        await this.cache.set(
-            cacheKey,
-            result
-        );
+        if (useCache && result.translated) {
+            await this.cache.set(text, result.translated, source, target);
+        }
 
-        return result.translated;
+        return {
+            translatedText: result.translated,
+            cached: false,
+        };
     }
-
 }

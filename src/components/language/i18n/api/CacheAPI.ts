@@ -1,91 +1,29 @@
 import { CacheService } from "../services/CacheService";
 
-import type {
-    CacheEntry,
-    CacheStatistics,
-} from "../types/Cache";
-
 export default class CacheAPI {
+    private static readonly service = new CacheService();
 
-    /**
-     * Obtém um item da cache.
-     */
-    static async get<T = unknown>(
-        key: string
-    ): Promise<T | null> {
-
-        return CacheService.get<T>(key);
-
+    static async get<T = unknown>(key: string): Promise<T | null> {
+        return this.service.get<T>(key);
     }
 
-    /**
-     * Guarda um item na cache.
-     */
-    static async set<T = unknown>(
-        key: string,
-        value: T
-    ): Promise<void> {
-
-        await CacheService.set(key, value);
-
+    static async set<T = unknown>(key: string, value: T): Promise<void> {
+        await this.service.set(key, value);
     }
 
-    /**
-     * Remove um item da cache.
-     */
-    static async remove(
-        key: string
-    ): Promise<void> {
-
-        await CacheService.remove(key);
-
+    static async remove(key: string): Promise<void> {
+        await this.service.remove(key);
     }
 
-    /**
-     * Limpa completamente a cache.
-     */
     static async clear(): Promise<void> {
-
-        await CacheService.clear();
-
+        await this.service.clear();
     }
 
-    /**
-     * Verifica se uma chave existe.
-     */
-    static async has(
-        key: string
-    ): Promise<boolean> {
-
-        return CacheService.has(key);
-
+    static async has(key: string): Promise<boolean> {
+        return this.service.has(key);
     }
 
-    /**
-     * Lista todas as entradas da cache.
-     */
-    static async entries(): Promise<CacheEntry[]> {
-
-        return CacheService.entries();
-
+    static async statistics() {
+        return this.service.stats();
     }
-
-    /**
-     * Estatísticas da cache.
-     */
-    static async statistics(): Promise<CacheStatistics> {
-
-        return CacheService.statistics();
-
-    }
-
-    /**
-     * Recarrega a cache.
-     */
-    static async reload(): Promise<void> {
-
-        await CacheService.reload();
-
-    }
-
 }

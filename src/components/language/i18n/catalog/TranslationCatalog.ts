@@ -8,8 +8,5 @@ export const TRANSLATION_CATALOG = {
   fr,
 } as const;
 
-export type SupportedLanguage =
-  keyof typeof TRANSLATION_CATALOG;
-
-export type TranslationKey =
-  keyof typeof pt;
+export type SupportedLanguage = keyof typeof TRANSLATION_CATALOG;
+export type TranslationKey = keyof typeof pt;

@@ -192,6 +192,6 @@ export const currencies = [
 { code:"ETH", name:"Ethereum", flag:"/crypto/eth.png" },
 { code:"BNB", name:"BNB", flag:"/crypto/bnb.png" },
 { code:"USDT", name:"Tether", flag:"/crypto/usdt2.png" },
-{ code:"E-COIN", name:"EdenKingDom Coin", flag:"/crypto/ecoin1.png" }
+{ code:"eCoin", name:"EdenKingDom Coin", flag:"/crypto/ecoin1.png" }
 
 ]

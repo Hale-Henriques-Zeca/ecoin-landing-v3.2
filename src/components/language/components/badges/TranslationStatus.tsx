@@ -8,7 +8,6 @@ import {
   Cpu,
   AlertTriangle,
 } from "lucide-react";
-
 import { useTranslation } from "../../i18n/hooks";
 
 export interface TranslationStatusProps {
@@ -26,40 +25,29 @@ export default function TranslationStatus({
 }: TranslationStatusProps) {
   const {
     loading,
-    provider,
-    cacheHitRate,
-    queueLength,
-    healthy,
+    cacheHitRate = "0%",
+    queueLength = 0,
+    healthy = true,
   } = useTranslation();
 
   return (
     <div
       className={`flex flex-wrap items-center gap-3 rounded-xl border border-[#D4AF37]/30 bg-black/70 backdrop-blur-xl px-4 py-2 text-sm text-white ${className}`}
     >
-      {/* Estado */}
       <div className="flex items-center gap-2">
         {loading ? (
           <>
-            <Loader2
-              size={15}
-              className="animate-spin text-[#D4AF37]"
-            />
+            <Loader2 size={15} className="animate-spin text-[#D4AF37]" />
             <span>Traduzindo...</span>
           </>
         ) : healthy ? (
           <>
-            <CheckCircle
-              size={15}
-              className="text-green-400"
-            />
+            <CheckCircle size={15} className="text-green-400" />
             <span>Operacional</span>
           </>
         ) : (
           <>
-            <AlertTriangle
-              size={15}
-              className="text-red-400"
-            />
+            <AlertTriangle size={15} className="text-red-400" />
             <span>Erro</span>
           </>
         )}
@@ -68,7 +56,7 @@ export default function TranslationStatus({
       {showProvider && (
         <div className="flex items-center gap-1 text-[#D4AF37]">
           <Cpu size={14} />
-          <span>{provider}</span>
+          <span>OpenAI Engine</span>
         </div>
       )}
 

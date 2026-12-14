@@ -1,92 +1,54 @@
-import {GlossaryService} from "../services/GlossaryService";
-
-import type {
-    GlossaryEntry,
-    GlossaryRule,
-} from "../types/Glossary";
+import { GlossaryService } from "../services/GlossaryService";
+import { GlossaryRepository } from "../repository/GlossaryRepository";
+import { MemoryStorage } from "../storage/MemoryStorage";
+import type { GlossaryTerm } from "../types/Glossary";
 
 export default class GlossaryAPI {
+    private static readonly storage = new MemoryStorage<GlossaryTerm>();
+    private static readonly repository = new GlossaryRepository(GlossaryAPI.storage);
+    private static readonly service = new GlossaryService(GlossaryAPI.repository);
+    private static initialized = false;
 
-    /**
-     * Procura um termo no glossário.
-     */
-    static async find(
-        term: string
-    ): Promise<GlossaryEntry | null> {
-
-        return GlossaryService.find(term);
-
+    private static async ensureReady(): Promise<GlossaryService> {
+        if (!this.initialized) {
+            await this.service.load();
+            this.initialized = true;
+        }
+        return this.service;
     }
 
-    /**
-     * Procura correspondências.
-     */
-    static async match(
-        text: string
-    ): Promise<GlossaryEntry[]> {
-
-        return GlossaryService.match(text);
-
+    static async find(term: string): Promise<GlossaryTerm | undefined> {
+        const svc = await this.ensureReady();
+        return svc.find(term);
     }
 
-    /**
-     * Aplica automaticamente as regras do glossário.
-     */
-    static async replace(
-        text: string
-    ): Promise<string> {
-
-        return GlossaryService.replace(text);
-
+    static async match(text: string): Promise<GlossaryTerm[]> {
+        const svc = await this.ensureReady();
+        return svc.match(text);
     }
 
-    /**
-     * Obtém todas as regras.
-     */
-    static rules(): GlossaryRule[] {
-
-        return GlossaryService.rules();
-
+    static async replace(text: string): Promise<string> {
+        const svc = await this.ensureReady();
+        return svc.replace(text);
     }
 
-    /**
-     * Adiciona um termo.
-     */
-    static async add(
-        entry: GlossaryEntry
-    ): Promise<void> {
-
-        await GlossaryService.add(entry);
-
+    static async add(term: GlossaryTerm): Promise<void> {
+        await this.repository.save(term);
+        await this.reload();
     }
 
-    /**
-     * Remove um termo.
-     */
-    static async remove(
-        key: string
-    ): Promise<void> {
-
-        await GlossaryService.remove(key);
-
+    static async remove(key: string): Promise<void> {
+        await this.repository.remove(key);
+        await this.reload();
     }
 
-    /**
-     * Lista todos os termos.
-     */
-    static async list(): Promise<GlossaryEntry[]> {
-
-        return GlossaryService.list();
-
+    static async list(): Promise<GlossaryTerm[]> {
+        const svc = await this.ensureReady();
+        return svc.getAll();
     }
 
-    /**
-     * Recarrega o glossário.
-     */
     static async reload(): Promise<void> {
-
-        await GlossaryService.reload();
-
+        await this.service.reload();
+        this.initialized = true;
     }
-
 }

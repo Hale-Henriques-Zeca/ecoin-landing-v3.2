@@ -1,113 +1,47 @@
-import { Plugin } from "../types/Plugin";
+import type { Plugin } from "../types/Plugin";
 
 interface ReactToken {
-
-    token: string;
-
-    original: string;
-
+  token: string;
+  original: string;
 }
 
 export default class ReactPlugin implements Plugin {
+  public readonly name = "ReactPlugin";
+  private tokens: ReactToken[] = [];
 
-    public readonly name = "ReactPlugin";
+  beforeTranslate(text: string): string {
+    this.tokens = [];
+    let index = 0;
 
-    private tokens: ReactToken[] = [];
+    const jsxRegex = /<\/?[A-Z][A-Za-z0-9]*[^>]*>/g;
+    let result = text.replace(jsxRegex, (match) => {
+      const token = `__REACT_COMPONENT_${index++}__`;
+      this.tokens.push({ token, original: match });
+      return token;
+    });
 
-    beforeTranslate(text: string): string {
+    result = result.replace(/\{[^{}]+\}/g, (match) => {
+      const token = `__REACT_EXPR_${index++}__`;
+      this.tokens.push({ token, original: match });
+      return token;
+    });
 
-        this.tokens = [];
+    return result;
+  }
 
-        let index = 0;
-
-        /**
-         * Protege componentes JSX
-         */
-
-        const jsxRegex = /<\/?[A-Z][A-Za-z0-9]*[^>]*>/g;
-
-        let result = text.replace(
-
-            jsxRegex,
-
-            (match) => {
-
-                const token = `__REACT_COMPONENT_${index++}__`;
-
-                this.tokens.push({
-
-                    token,
-
-                    original: match
-
-                });
-
-                return token;
-
-            }
-
-        );
-
-        /**
-         * Protege expressões JSX
-         */
-
-        result = result.replace(
-
-            /\{[^{}]+\}/g,
-
-            (match) => {
-
-                const token = `__REACT_EXPR_${index++}__`;
-
-                this.tokens.push({
-
-                    token,
-
-                    original: match
-
-                });
-
-                return token;
-
-            }
-
-        );
-
-        return result;
-
+  afterTranslate(text: string): string {
+    let result = text;
+    for (const item of this.tokens) {
+      result = result.split(item.token).join(item.original);
     }
+    return result;
+  }
 
-    afterTranslate(text: string): string {
+  getTokens(): ReactToken[] {
+    return this.tokens;
+  }
 
-        let result = text;
-
-        for (const item of this.tokens) {
-
-            result = result.replaceAll(
-
-                item.token,
-
-                item.original
-
-            );
-
-        }
-
-        return result;
-
-    }
-
-    getTokens(): ReactToken[] {
-
-        return this.tokens;
-
-    }
-
-    clear() {
-
-        this.tokens = [];
-
-    }
-
+  clear(): void {
+    this.tokens = [];
+  }
 }

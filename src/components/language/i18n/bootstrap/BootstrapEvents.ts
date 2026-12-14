@@ -1,50 +1,13 @@
 import eventBus from "../events/EventBus";
 
-import {
-    LanguageChanged,
-    ProviderChanged,
-    TranslationCreated,
-    TranslationUpdated,
-    TranslationDeleted,
-    CacheUpdated,
-} from "../events";
-
 export default class BootstrapEvents {
-
     static initialize() {
-
-        eventBus.on(
-            LanguageChanged.type,
-            () => {}
-        );
-
-        eventBus.on(
-            ProviderChanged.type,
-            () => {}
-        );
-
-        eventBus.on(
-            TranslationCreated.type,
-            () => {}
-        );
-
-        eventBus.on(
-            TranslationUpdated.type,
-            () => {}
-        );
-
-        eventBus.on(
-            TranslationDeleted.type,
-            () => {}
-        );
-
-        eventBus.on(
-            CacheUpdated.type,
-            () => {}
-        );
+        eventBus.on("language-changed", () => {});
+        eventBus.on("translation-created", () => {});
+        eventBus.on("translation-updated", () => {});
+        eventBus.on("translation-deleted", () => {});
+        eventBus.on("cache-updated", () => {});
 
         return eventBus;
-
     }
-
 }

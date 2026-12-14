@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Globe, CheckCircle } from "lucide-react";
+import { CheckCircle } from "lucide-react";
 import { useLanguage } from "../../i18n/hooks";
 
 export interface CurrentLanguageProps {
@@ -19,10 +19,7 @@ export default function CurrentLanguage({
   showNativeName = true,
   variant = "default",
 }: CurrentLanguageProps) {
-  const {
-    currentLanguage,
-    activeProvider,
-  } = useLanguage();
+  const { currentLanguage } = useLanguage();
 
   if (!currentLanguage) return null;
 
@@ -39,9 +36,9 @@ export default function CurrentLanguage({
     <div className={`${base} ${variants[variant]} ${className}`}>
       {showFlag && (
         <img
-          src={`https://flagcdn.com/w40/${currentLanguage.flag}.png`}
+          src={`https://flagcdn.com/w40/${currentLanguage.flag.toLowerCase()}.png`}
           alt={currentLanguage.nativeName}
-          className="w-6 h-4 rounded-sm border border-black"
+          className="w-6 h-4 rounded-sm border border-black object-cover"
         />
       )}
 
@@ -59,11 +56,9 @@ export default function CurrentLanguage({
         )}
       </div>
 
-      <div className="ml-auto flex items-center gap-2 text-green-400">
+      <div className="ml-auto flex items-center gap-1.5 text-green-400">
         <CheckCircle size={15} />
-        <span className="text-xs">
-          {activeProvider}
-        </span>
+        <span className="text-xs font-medium">OpenAI</span>
       </div>
     </div>
   );

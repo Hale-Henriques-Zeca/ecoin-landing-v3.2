@@ -8,7 +8,7 @@ import TxToastStack from "@/components/TxToastStack";
 
 
 export const metadata: Metadata = {
-  title: "E-Coin — EdenKingDom Coin",
+  title: "E-Coin | EdenKingDom Coin",
   description: "The corporate Currency",
 };
 

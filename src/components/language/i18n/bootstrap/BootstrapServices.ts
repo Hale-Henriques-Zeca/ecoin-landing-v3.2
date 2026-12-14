@@ -1,43 +1,27 @@
-import{ TranslationService } from "../services/TranslationService";
-
-import { LanguageService }  from "../services/LanguageService";
-
-import  {ProviderService }from "../services/ProviderService";
-
-import {CacheService } from "../services/CacheService";
-
+import { TranslationService } from "../services/TranslationService";
+import { LanguageService } from "../services/LanguageService";
+import { CacheService } from "../services/CacheService";
 import { GlossaryService } from "../services/GlossaryService";
+import { GlossaryRepository } from "../repository/GlossaryRepository";
+import { MemoryStorage } from "../storage/MemoryStorage";
+import type { GlossaryTerm } from "../types/Glossary";
 
 export default class BootstrapServices {
-
     static initialize(context: any) {
-
         const language = new LanguageService();
-
         const translation = new TranslationService();
-
-        const provider = new ProviderService();
-
         const cache = new CacheService();
 
-        const glossary = new GlossaryService();
+        const glossaryStorage = new MemoryStorage<GlossaryTerm>();
+        const glossaryRepository = new GlossaryRepository(glossaryStorage);
+        const glossary = new GlossaryService(glossaryRepository);
 
         return {
-
             language,
-
             translation,
-
-            provider,
-
             cache,
-
             glossary,
-
             context,
-
         };
-
     }
-
 }

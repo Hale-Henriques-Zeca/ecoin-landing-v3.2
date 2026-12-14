@@ -1,5 +1,3 @@
-import { TranslationPipeline } from "../engine/TranslationPipeline";
-
 import {
     CachePlugin,
     PlaceholderPlugin,
@@ -11,27 +9,15 @@ import {
 } from "../plugins";
 
 export default class BootstrapPlugins {
-
     static initialize() {
-
-        const pipeline = new TranslationPipeline();
-
-        pipeline.use(new CachePlugin());
-
-        pipeline.use(new PlaceholderPlugin());
-
-        pipeline.use(new HtmlPlugin());
-
-        pipeline.use(new MarkdownPlugin());
-
-        pipeline.use(new JsonPlugin());
-
-        pipeline.use(new ReactPlugin());
-
-        pipeline.use(new GlossaryPlugin());
-
-        return pipeline;
-
+        return [
+            new CachePlugin(),
+            new PlaceholderPlugin(),
+            new HtmlPlugin(),
+            new MarkdownPlugin(),
+            new JsonPlugin(),
+            new ReactPlugin(),
+            new GlossaryPlugin(),
+        ];
     }
-
 }

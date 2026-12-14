@@ -1,55 +1,21 @@
-import {CacheManager} from "../../i18n/cache/CacheManager";
-
-import MemoryCache from "../../i18n/cache/MemoryCache";
-
-import LocalStorageCache from "../../i18n/cache/LocalStorageCache";
-
-import SupabaseCache from "../../i18n/cache/SupabaseCache";
+import { CacheManager } from "../cache/CacheManager";
+import { CacheMemory } from "../cache/CacheMemory";
+import { CacheLocalStorage } from "../cache/CacheLocalStorage";
+import { CacheSupabase } from "../cache/CacheSupabase";
 
 export default class BootstrapCache {
-
     static initialize(config: any) {
-
         const cache = new CacheManager({
-
-            ttl: config?.cache?.ttl,
-
-            maxEntries: config?.cache?.maxEntries,
-
+            ttl: config?.cache?.memoryTTL,
+            maxEntries: config?.cache?.maxMemoryItems,
         });
 
-        cache.register(
+        cache.register("memory", new CacheMemory());
+        cache.register("local", new CacheLocalStorage());
+        cache.register("supabase", new CacheSupabase());
 
-            "memory",
-
-            new MemoryCache()
-
-        );
-
-        cache.register(
-
-            "local",
-
-            new LocalStorageCache()
-
-        );
-
-        cache.register(
-
-            "supabase",
-
-            new SupabaseCache()
-
-        );
-
-        cache.setDefault(
-
-            config?.cache?.defaultDriver ?? "memory"
-
-        );
+        cache.setDefault(config?.cache?.defaultDriver ?? "memory");
 
         return cache;
-
     }
-
 }
