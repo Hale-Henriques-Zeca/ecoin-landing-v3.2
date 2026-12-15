@@ -6,7 +6,6 @@ import { Compass, X, ChevronRight, Menu } from "lucide-react";
 
 // 1. SECTIONS
 import Hero from "@/sections/Hero";
-import EcoinAISection from "@/sections/EcoinAISection";
 import NowSection from "@/sections/NowSection";
 import StayInLoopSection from "@/sections/StayInLoopSection";
 import EventsShowcase from "@/sections/EventsShowcase";
@@ -21,7 +20,6 @@ import EcoinCarousel from "@/components/EcoinCarousel";
 import ECoinDevelopmentNotice from "@/components/ECoinDevelopmentNotice";
 import LiquidityPanel from "@/components/LiquidityPanel";
 import Chart from "@/components/eCoinChart/Chart";
-import EFTEBuySellPanel from "@/components/EFTEBuySellPanel";
 import EKDSmartFinanceTool from "@/components/EKDSmartFinanceTool";
 import BuyBackSmartPoolDashboard from "@/components/BuyBackSmartPoolDashboard";
 import CryptoGrowthSimulator from "@/components/CryptoGrowthSimulator";
@@ -65,13 +63,7 @@ export default function Home() {
       <div id="LiquidityPanel" className="scroll-mt-28"><LiquidityPanel /></div>
       <div id="Chart" className="scroll-mt-28"><Chart /></div> 
       <div id="advantages" className="scroll-mt-28"><SectionDivider label="Vantagens da E-Coin" /><ECoinBenefitsInfo /></div>
-      <div id="efte" className="scroll-mt-28"><SectionDivider label="EFTE (E-Exchange) redirection panel" /><EFTEBuySellPanel /></div>
-      <div id="ecoin-ai-section" className="scroll-mt-28"><EcoinAISection /></div>
-      <div id="Converter" className="scroll-mt-28"><EKDSmartFinanceTool /></div>
       <div id="cashout-gateway" className="scroll-mt-28"><SectionDivider label="E-Coin Cash Out Gateway" /><ECoinCashOutInfo /></div>
-      <div id="growth-simulator" className="scroll-mt-28"><SectionDivider label="What if you invested in E-Coin Earlier?" /><CryptoGrowthSimulator /></div>
-      <div id="future-value" className="scroll-mt-28"><SectionDivider label="What if you invested in E-Coin today?" /><ECoinFutureSimulatorInfo /></div>
-      <div id="percentage-calculator" className="scroll-mt-28"><SectionDivider label="Percentage calculator" /><CompoundCalculatorPanel /></div>
       <div id="buyback-engine" className="scroll-mt-28"><SectionDivider label="E-Coin (EdenKingDom Coin) Chart" /><BuyBackEngineChart /></div>
       <div id="control-board" className="scroll-mt-28"><BuyBackSmartPoolDashboard /></div>
       <div id="now-section" className="scroll-mt-28"><SectionDivider label="What’s happening now" /><NowSection /></div>
@@ -99,18 +91,12 @@ function FloatingDashboardMenu() {
 
   const menuItems = [
     { label: "Home", target: "Hero" },
-    { label: "AI", target: "ecoin-ai-section" },
     { label: "Converter eCoin para dinheiro físico", target: "cashout-gateway" },
-    { label: "Converter & Calculator e Market", target: "Converter" },
     { label: "Vantagens da eCoin", target: "advantages" },
     { label: "Liquidez da eCoin", target: "LiquidityPanel" },
     { label: "Gráfico & Preço da eCoin", target: "Chart" },
-    { label: "Percentage calculator", target: "percentage-calculator" },
     { label: "Carousel", target: "EcoinCarousel" },
     { label: "Development Notice", target: "ECoinDevelopmentNotice" },
-    { label: "EFTE (eExchange)", target: "efte" },
-    { label: "Crypto Growth Simulator", target: "growth-simulator" },
-    { label: "Explore the eCoin Future Value", target: "future-value" },
     { label: "eCoin BuyBack Engine", target: "buyback-engine" },
     { label: "ECGPSE CONTROL BOARD", target: "control-board" },
     { label: "What’s happening now", target: "now-section" },

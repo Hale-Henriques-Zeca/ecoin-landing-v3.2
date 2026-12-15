@@ -33,8 +33,7 @@ const navLinks = [
   { name: "Home", href: "/", icon: Home },
   { name: "Bot", href: "/eCoinShareHolder/ecnTradingDEXBot", icon: Bot },
   { name: "Ranking", href: "/ranking", icon: Crown},
-  { name: "Cambiar", href: "/eCoinCloudWallet/buy", icon: RefreshCw },
-  { name: "ePay Agent", href: "/ecoin-offramp", icon: Coins},
+  { name: "Agente ePay", href: "/ecoin-offramp", icon: Coins},
   {
     name: "Wallet",
     href: "/eCoinCloudWallet",
@@ -44,8 +43,7 @@ const navLinks = [
   { name: "Profile", href: "/eCoinProfilePage", icon: Crown},
   { name: "Importar E-Coin", href: "/import-guide", icon: Download },
   { name: "ShareHolder", href: "/eCoinShareHolder", icon: PiggyBank },
-  { name: "Trade", href: "/ecoin-converter", icon: ArrowLeftRight },
-  { name: "Market", href: "/Market", icon: CandlestickChart },
+  { name: "Negociar", href: "/ecoin-converter", icon: ArrowLeftRight },
   
   { name: "Investir", href: "/ecoin-rewards", icon: TrendingUp },
   { name: "Acionistas", href: "https://eshare.edenkingdom.org", external: true, icon: Users },

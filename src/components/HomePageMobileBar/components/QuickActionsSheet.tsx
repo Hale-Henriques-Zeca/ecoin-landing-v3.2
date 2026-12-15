@@ -25,34 +25,34 @@ const HOME_QUICK_ACTIONS = [
     title: "Acesso Rápido às Aplicações",
     items: [
       {
-        title: "Cambiar",
-        desc: "Trocar eCoin para dinheiro físico",
-        href: "/eCoinCloudWallet/buy",
-        icon: RefreshCw,
+        title: "Comprar eCoin",
+        desc: "Trocas e mercado de liquidez eCoin",
+        href: "/byeCoin",
+        icon: Store,
       },
       {
-        title: "ePay Agent",
+        title: "Agente ePay",
         desc: "Faça saques e depósitos de dinheiro físico e Crypto instantâneos",
         href: "/ecoin-offramp",
         icon: Coins,
       },
       {
-        title: "eCoin Cloud Wallet (ECCW)",
+        title: "eCoin Smart Cloud Wallet (ECSCW)",
         desc: "Acessar sua carteira Web3 corporativa",
         href: "/eCoinCloudWallet",
         icon: Wallet,
       },
       {
-        title: "Trading Bot & ShareHolder",
+        title: "Robô de negociação",
         desc: "Painel de automação e robôs de staking",
         href: "/eCoinShareHolder/ecnTradingDEXBot",
         icon: Bot,
       },
       {
-        title: "Smart AI Rewards Pools",
-        desc: "Saiba como acionistas ganham e tudo sobre Smart AI Reward pools",
-        href: "/eCoinSmartAIRewardsPools",
-        icon: Cpu,
+        title: "Acionistas & Suportadores da eCoin",
+        desc: "Compre eCoin na baixa, invista e ganhe dividendos como acionista",
+        href: "/eCoinShareHolder",
+        icon: PiggyBank,
       },
       {
         title: "Configurações de Perfil",
@@ -65,18 +65,11 @@ const HOME_QUICK_ACTIONS = [
   {
     title: "Recursos do Ecossistema",
     items: [
-      
       {
-        title: "Marketplace & Conversor",
-        desc: "Trocas e mercado de liquidez eCoin",
-        href: "/Market",
-        icon: Store,
-      },
-      {
-        title: "Acionistas & Suportadores da eCoin",
-        desc: "Compre eCoin na baixa, invista e ganhe dividendos como acionista",
-        href: "/eCoinShareHolder",
-        icon: PiggyBank,
+        title: "Pools de Recompensas com IA Inteligente",
+        desc: "Saiba como acionistas ganham e tudo sobre Smart AI Reward pools",
+        href: "/eCoinSmartAIRewardsPools",
+        icon: Cpu,
       },
     ]
   }

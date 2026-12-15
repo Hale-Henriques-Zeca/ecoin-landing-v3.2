@@ -34,13 +34,13 @@ export default function ECoinOffRampPage() {
 
           <div className="pt-4 flex items-center justify-center gap-4 flex-wrap">
             <Link
-              href="https://efte.edenkingdom.org/financial-suite/ePay/agent/map"
+              href="https://efte.edenkingdom.org/eFinancialSuite/ePay/agent/map"
               className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-black text-sm shadow-xl shadow-emerald-500/20 transition-all flex items-center gap-2"
             >
               <span>📍 Encontrar Agente Próximo</span>
             </Link>
             <Link
-              href="https://efte.edenkingdom.org/financial-suite/ePay/agent/commissions"
+              href="https://efte.edenkingdom.org/eFinancialSuite/ePay/agent/register"
               className="px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-amber-400 font-bold text-sm transition-all"
             >
               💼 Tornar-se um Agente ePay
@@ -132,7 +132,7 @@ export default function ECoinOffRampPage() {
           </p>
           <div>
             <Link
-              href="https://efte.edenkingdom.org/financial-suite/ePay/agent"
+              href="https://efte.edenkingdom.org/eFinancialSuite/ePay/agent"
               className="inline-block px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 text-slate-950 font-black text-xs uppercase tracking-wider hover:opacity-95 transition-all shadow-xl"
             >
               Abrir Conta Agente ePay Agora
