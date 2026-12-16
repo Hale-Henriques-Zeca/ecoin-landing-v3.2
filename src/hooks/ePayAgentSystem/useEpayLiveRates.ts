@@ -6,6 +6,20 @@ import { useReadContract } from "wagmi";
 import { EPAY_HUB_CONTRACTS } from "@/lib/contracts/ePayHubContracts";
 import { corporateSwapQuoteAbi } from "@/lib/abis/ePayAgentSystem/corporateSwapQuoteAbi";
 
+async function safeFetchJson(url: string, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function useEpayLiveRates(fiatCode: string) {
   const [bnbPriceUsd, setBnbPriceUsd] = useState<number>(620);
   const [usdtPriceUsd, setUsdtPriceUsd] = useState<number>(1.0);
@@ -31,59 +45,52 @@ export function useEpayLiveRates(fiatCode: string) {
       ? 1 / Number(formatUnits(ecoinForOneUSDT, 18))
       : 0.0000675;
 
-  // 2. Preço real do BNB + USDT de mercado + Câmbio Fiat ao vivo
+  // 2. Preço real do BNB + USDT de mercado + Câmbio Fiat ao vivo (sem crash por rate-limit)
   useEffect(() => {
     let active = true;
 
     async function fetchRates() {
       setLoadingRates(true);
       try {
-        const [bnbRes, usdtRes, fxRes] = await Promise.all([
-          fetch("https://api.binance.com/api/v3/ticker/price?symbol=BNBUSDT"),
-          fetch(
+        const [bnbJson, usdtJson, fxJson] = await Promise.all([
+          safeFetchJson(
+            "https://api.binance.com/api/v3/ticker/price?symbol=BNBUSDT"
+          ),
+          safeFetchJson(
             "https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=usd"
           ),
-          fetch("https://open.er-api.com/v6/latest/USD"),
+          safeFetchJson("https://open.er-api.com/v6/latest/USD"),
         ]);
 
-        if (bnbRes.ok) {
-          const bnbJson = await bnbRes.json();
-          const parsedBnb = Number(bnbJson?.price);
-          if (active && Number.isFinite(parsedBnb) && parsedBnb > 0) {
-            setBnbPriceUsd(parsedBnb);
-          }
+        if (!active) return;
+
+        const parsedBnb = Number(bnbJson?.price);
+        if (Number.isFinite(parsedBnb) && parsedBnb > 0) {
+          setBnbPriceUsd(parsedBnb);
         }
 
-        if (usdtRes.ok) {
-          const usdtJson = await usdtRes.json();
-          const parsedUsdt = Number(usdtJson?.tether?.usd);
-          if (active && Number.isFinite(parsedUsdt) && parsedUsdt > 0) {
-            setUsdtPriceUsd(parsedUsdt);
-          }
+        const parsedUsdt = Number(usdtJson?.tether?.usd);
+        if (Number.isFinite(parsedUsdt) && parsedUsdt > 0) {
+          setUsdtPriceUsd(parsedUsdt);
         }
 
-        if (fxRes.ok) {
-          const fxJson = await fxRes.json();
-          if (fiatCode === "USD" || fiatCode === "USDT") {
-            if (active) setFiatPerUsd(1);
-          } else if (fiatCode === "E-COIN") {
-            if (active) setFiatPerUsd(1 / ecoinPriceUsd);
-          } else {
-            const rate = Number(fxJson?.rates?.[fiatCode]);
-            if (active && Number.isFinite(rate) && rate > 0) {
-              setFiatPerUsd(rate);
-            }
+        if (fiatCode === "USD" || fiatCode === "USDT") {
+          setFiatPerUsd(1);
+        } else if (fiatCode === "E-COIN") {
+          setFiatPerUsd(1 / ecoinPriceUsd);
+        } else if (fxJson) {
+          const rate = Number(fxJson?.rates?.[fiatCode]);
+          if (Number.isFinite(rate) && rate > 0) {
+            setFiatPerUsd(rate);
           }
         }
-      } catch (err) {
-        console.error("Live rate fetch error:", err);
       } finally {
         if (active) setLoadingRates(false);
       }
     }
 
-    fetchRates();
-    const interval = setInterval(fetchRates, 30_000);
+    void fetchRates();
+    const interval = setInterval(() => void fetchRates(), 30_000);
     return () => {
       active = false;
       clearInterval(interval);
@@ -94,7 +101,7 @@ export function useEpayLiveRates(fiatCode: string) {
     ecoinPriceUsd,
     bnbPriceUsd,
     usdtPriceUsd,
-    eusdPriceUsd: 1.0, // eDollar mantido atrelado a 1.00 USD tradicional
+    eusdPriceUsd: 1.0,
     fiatPerUsd,
     loadingRates,
   };
