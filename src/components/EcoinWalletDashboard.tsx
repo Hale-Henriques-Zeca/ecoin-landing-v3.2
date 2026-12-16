@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { formatUnits } from "viem";
 import { useDexWallet } from "@/contexts/DexWalletContext";
 import { useEpayLiveRates } from "@/hooks/ePayAgentSystem/useEpayLiveRates";
+import { currencies } from "@/data/currencies";
+import CurrencyDropdown from "@/components/CurrencyDropdown";
 import {
   Eye,
   EyeOff,
@@ -36,6 +38,7 @@ interface PriceSnapshot {
 }
 
 const SNAPSHOT_STORAGE_PREFIX = "ekd_wallet_price_ref_v1";
+const CURRENCY_STORAGE_KEY = "epay_agent_local_currency";
 
 function formatSignedUsd(delta: number): string {
   const abs = Math.abs(delta);
@@ -52,7 +55,7 @@ function formatSignedPercent(pct: number): string {
 }
 
 export default function EcoinWalletDashboard({
-  fiatCurrency = "USD",
+  fiatCurrency: initialFiatCurrency = "USD",
 }: EcoinWalletDashboardProps) {
   const {
     balances,
@@ -64,14 +67,50 @@ export default function EcoinWalletDashboard({
     isConnected,
   } = useDexWallet();
 
+  // Estado e persistência da moeda local escolhida pelo utilizador (sincronizado com o ecossistema)
+  const [fiatCurrency, setFiatCurrency] = useState<string>(initialFiatCurrency);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CURRENCY_STORAGE_KEY);
+      if (saved && currencies.some((c) => c.code === saved)) {
+        setFiatCurrency(saved);
+      }
+    } catch {
+      // ignora em SSR
+    }
+  }, []);
+
+  const handleCurrencyChange = useCallback((newCode: string) => {
+    setFiatCurrency(newCode);
+    try {
+      localStorage.setItem(CURRENCY_STORAGE_KEY, newCode);
+    } catch {
+      // ignora
+    }
+  }, []);
+
   const {
     ecoinPriceUsd,
     eusdPriceUsd,
     usdtPriceUsd,
     bnbPriceUsd,
-    fiatPerUsd,
+    fiatPerUsd: liveFiatPerUsd,
     loadingRates,
   } = useEpayLiveRates(fiatCurrency);
+
+  const effectiveFiatPerUsd = useMemo(() => {
+    if (fiatCurrency === "USD") return 1;
+    if (Number.isFinite(liveFiatPerUsd) && liveFiatPerUsd > 0) {
+      return liveFiatPerUsd;
+    }
+    return 1;
+  }, [fiatCurrency, liveFiatPerUsd]);
+
+  const selectedCurrencyMeta = useMemo(
+    () => currencies.find((c) => c.code === fiatCurrency) || currencies[0],
+    [fiatCurrency]
+  );
 
   const [selectedTimeframe, setSelectedTimeframe] = useState<Timeframe>("7D");
   const [activeTab, setActiveTab] = useState<"portfolio" | "bots">("portfolio");
@@ -132,7 +171,7 @@ export default function EcoinWalletDashboard({
     }
   }, [selectedTimeframe, livePrices]);
 
-  // Definição dos 4 tokens oficiais com preços e variações reais calculadas ao vivo
+  // Definição dos 4 tokens oficiais com preços, variações reais e conversão na moeda local
   const tokens = useMemo(() => {
     const rawTokens = [
       {
@@ -180,6 +219,7 @@ export default function EcoinWalletDashboard({
     return rawTokens.map((t) => {
       const amount = Number(formatUnits(t.balance, t.decimals));
       const valueUsd = amount * t.price;
+      const valueLocal = valueUsd * effectiveFiatPerUsd;
 
       const refPrice =
         baselinePrices[t.symbol] && baselinePrices[t.symbol] > 0
@@ -194,13 +234,14 @@ export default function EcoinWalletDashboard({
         ...t,
         amount,
         valueUsd,
+        valueLocal,
         pctChange,
         valueDeltaUsd,
       };
     });
-  }, [balances, livePrices, baselinePrices]);
+  }, [balances, livePrices, baselinePrices, effectiveFiatPerUsd]);
 
-  // Total atual em USD e variação total real da carteira (igual à imagem: $209,93 e -$2,98 / -1,40%)
+  // Total atual em USD e variação total real da carteira
   const { totalUSD, totalDeltaUSD, totalDeltaPct } = useMemo(() => {
     const currentTotal = tokens.reduce((sum, t) => sum + t.valueUsd, 0);
     const deltaTotal = tokens.reduce((sum, t) => sum + t.valueDeltaUsd, 0);
@@ -215,7 +256,7 @@ export default function EcoinWalletDashboard({
     };
   }, [tokens]);
 
-  const totalLocal = totalUSD * fiatPerUsd;
+  const totalLocal = totalUSD * effectiveFiatPerUsd;
 
   // Regista pontos reais do valor do portfólio para a curva SVG dinâmica
   useEffect(() => {
@@ -293,9 +334,9 @@ export default function EcoinWalletDashboard({
         }}
       />
 
-      {/* HEADER DE ABAS ESTILO BINANCE */}
-      <div className="flex justify-between items-center pb-4 border-b border-gray-800/80 mb-6 relative z-10">
-        <div className="flex gap-6 text-sm font-bold">
+      {/* HEADER DE ABAS ESTILO BINANCE + SELETOR DE MOEDA LOCAL */}
+      <div className="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-gray-800/80 mb-6 relative z-20">
+        <div className="flex gap-5 text-sm font-bold">
           <button
             type="button"
             onClick={() => setActiveTab("portfolio")}
@@ -333,12 +374,18 @@ export default function EcoinWalletDashboard({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {isConnected && address && (
             <span className="hidden sm:inline-block text-[10px] font-mono text-gray-400 bg-white/5 px-2.5 py-1 rounded-lg border border-gray-800">
               {address.slice(0, 6)}...{address.slice(-4)}
             </span>
           )}
+
+          <CurrencyDropdown
+            value={fiatCurrency}
+            onChange={handleCurrencyChange}
+          />
+
           <button
             type="button"
             onClick={refresh}
@@ -351,6 +398,7 @@ export default function EcoinWalletDashboard({
               }`}
             />
           </button>
+
           <button
             type="button"
             onClick={toggleHideBalance}
@@ -366,11 +414,18 @@ export default function EcoinWalletDashboard({
         </div>
       </div>
 
-      {/* RESUMO DO VALOR TOTAL & VARIAÇÃO AO VIVO (VERDE / VERMELHO) */}
+      {/* RESUMO DO VALOR TOTAL EM USD, MOEDA LOCAL & VARIAÇÃO AO VIVO */}
       <div className="space-y-2 mb-6 relative z-10">
-        <div className="flex items-center gap-2 text-xs text-gray-400 font-semibold tracking-wider uppercase">
-          <Wallet className="w-3.5 h-3.5 text-[#D4AF37]" />
-          <span>Valor Total do Ativo</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400 font-semibold tracking-wider uppercase">
+          <div className="flex items-center gap-2">
+            <Wallet className="w-3.5 h-3.5 text-[#D4AF37]" />
+            <span>
+              Valor Total ({selectedCurrencyMeta?.name || fiatCurrency})
+            </span>
+          </div>
+          <span className="text-[10px] font-mono text-gray-500 normal-case">
+            1 USD = {effectiveFiatPerUsd.toFixed(2)} {fiatCurrency}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-baseline gap-3">
@@ -378,14 +433,14 @@ export default function EcoinWalletDashboard({
             {hideBalance ? "••••••••" : `$${totalUSD.toFixed(2)}`}
           </h1>
           <span className="text-xs text-gray-500 font-mono">USD</span>
-          {!hideBalance && fiatCurrency !== "USD" && (
-            <span className="text-xs font-bold text-[#D4AF37] bg-[#D4AF37]/10 border border-[#D4AF37]/25 px-2.5 py-0.5 rounded-full font-mono">
-              ≈{" "}
-              {totalLocal.toLocaleString("en-US", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}{" "}
-              {fiatCurrency}
+          {!hideBalance && (
+            <span className="text-xs md:text-sm font-black text-[#D4AF37] bg-[#D4AF37]/10 border border-[#D4AF37]/25 px-3 py-1 rounded-full font-mono">
+              {loadingRates
+                ? "..."
+                : `≈ ${totalLocal.toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })} ${fiatCurrency}`}
             </span>
           )}
         </div>
@@ -611,11 +666,16 @@ export default function EcoinWalletDashboard({
         </div>
       </div>
 
-      {/* LISTA PREMIUM DE ATIVOS COM VARIAÇÃO REAL (VERDE / VERMELHO) */}
+      {/* LISTA PREMIUM DE ATIVOS COM SALDO EM USD, MOEDA LOCAL E VARIAÇÃO REAL */}
       <div className="space-y-3">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
-          Seus Ativos
-        </h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+            Seus Ativos
+          </h3>
+          <span className="text-[10px] font-mono font-bold text-[#D4AF37]">
+            Valores em USD & {fiatCurrency}
+          </span>
+        </div>
 
         {tokens.map((token, i) => {
           const pct = totalUSD > 0 ? (token.valueUsd / totalUSD) * 100 : 0;
@@ -670,7 +730,7 @@ export default function EcoinWalletDashboard({
                   </div>
                 </div>
 
-                {/* SALDO, VALOR USD E DELTA EM USD (IGUAL À WALLET DA IMAGEM) */}
+                {/* SALDO, VALOR USD, VALOR MOEDA LOCAL E DELTA EM USD */}
                 <div className="text-right shrink-0">
                   <div className="text-sm font-bold text-white font-mono">
                     {hideBalance
@@ -678,6 +738,18 @@ export default function EcoinWalletDashboard({
                       : `$${token.valueUsd.toFixed(
                           token.valueUsd > 0 && token.valueUsd < 1 ? 4 : 2
                         )}`}
+                  </div>
+
+                  {/* Equivalente na Moeda Local escolhida */}
+                  <div className="text-[11px] font-bold font-mono text-[#D4AF37] mt-0.5">
+                    {hideBalance
+                      ? "••••"
+                      : loadingRates
+                      ? "..."
+                      : `≈ ${token.valueLocal.toLocaleString("en-US", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })} ${fiatCurrency}`}
                   </div>
 
                   <div className="flex items-center justify-end gap-2 text-xs font-mono mt-0.5">
@@ -715,7 +787,7 @@ export default function EcoinWalletDashboard({
       {/* BOTÕES DE AÇÃO RÁPIDA VIP */}
       <div className="grid grid-cols-3 gap-3 mt-8 pt-4 border-t border-gray-800/80">
         <Link
-          href="/eFinancialSuite/ePay/agent/deposit"
+          href="https://efte.edenkingdom.org/eFinancialSuite/ePay/agent/deposit"
           className="flex items-center justify-center gap-2 py-3 bg-[#D4AF37] hover:bg-[#b8952d] text-black font-extrabold text-xs rounded-xl transition active:scale-95 shadow-lg shadow-[#D4AF37]/20"
         >
           <ArrowDownLeft className="w-4 h-4" />
@@ -723,7 +795,7 @@ export default function EcoinWalletDashboard({
         </Link>
 
         <Link
-          href="/eFinancialSuite/ePay/agent/withdraw"
+          href="https://efte.edenkingdom.org/eFinancialSuite/ePay/agent/withdraw"
           className="flex items-center justify-center gap-2 py-3 bg-[#1E2632] hover:bg-[#283242] text-white font-bold text-xs rounded-xl border border-gray-700 transition active:scale-95"
         >
           <ArrowUpRight className="w-4 h-4 text-gray-400" />
