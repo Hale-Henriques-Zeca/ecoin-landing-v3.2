@@ -14,6 +14,9 @@ import {
   TrendingDown,
 } from "lucide-react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useBalance } from "wagmi";
+import { bsc } from "wagmi/chains";
+import { formatUnits } from "viem";
 import EcoinWalletDashboard from "@/components/EcoinWalletDashboard";
 import ConverterAdminPanel from "@/components/ConverterAdminPanel";
 import MobileConversionHistory from "./MobileConversionHistory";
@@ -34,6 +37,7 @@ interface MobileBuyEcoinProps {
   previewAmountOut: bigint;
   previewLoading?: boolean;
   previewAllowed?: boolean;
+  usdtBalance?: string | number;
   calculation: {
     gross: number;
     feePercent: number;
@@ -46,6 +50,8 @@ interface MobileBuyEcoinProps {
   status: string;
 }
 
+const USDT_BSC_ADDRESS = "0x55d398326f99059fF775485246999027B3197955" as const;
+
 const PANCAKESWAP_SELL_URL =
   "https://pancakeswap.finance/swap?chain=bsc&inputCurrency=0x55d398326f99059fF775485246999027B3197955&outputCurrency=0xDf69235019cc416dd5Be75dfc0eDc922aB4b5964";
 
@@ -54,6 +60,8 @@ const TOKEN_ICONS = {
   ecoin: "/crypto/ecoin1.png",
 };
 
+const PERCENT_PRESETS = [10, 25, 50, 75, 100] as const;
+
 function getDynamicNumberSize(valueStr: string): string {
   const len = valueStr.length;
   if (len <= 9) return "text-2xl";
@@ -61,6 +69,53 @@ function getDynamicNumberSize(valueStr: string): string {
   if (len <= 15) return "text-lg";
   if (len <= 19) return "text-base";
   return "text-sm";
+}
+
+function sanitizeDecimalInput(raw: string, maxDecimals = 18): string {
+  let cleaned = raw.replace(/\s+/g, "").replace(/,/g, ".");
+  cleaned = cleaned.replace(/[^0-9.]/g, "");
+
+  if (!cleaned) return "";
+
+  if (cleaned.startsWith(".")) {
+    cleaned = `0${cleaned}`;
+  }
+
+  const parts = cleaned.split(".");
+  const integerPart = parts[0].replace(/^0+(?=\d)/, "");
+
+  if (parts.length === 1) {
+    return integerPart;
+  }
+
+  const decimalPart = parts.slice(1).join("").slice(0, maxDecimals);
+  return `${integerPart || "0"}.${decimalPart}`;
+}
+
+function getNormalizedNumericAmount(value: string): string {
+  if (!value) return "";
+  const sanitized = sanitizeDecimalInput(value);
+  if (!sanitized || sanitized === "." || sanitized === "0.") return "";
+  return sanitized.endsWith(".") ? sanitized.slice(0, -1) : sanitized;
+}
+
+function calculatePercentageAmount(
+  balanceWei: bigint,
+  decimals: number,
+  percent: number
+): string {
+  if (balanceWei <= 0n) return "";
+  const rawWei =
+    percent === 100 ? balanceWei : (balanceWei * BigInt(percent)) / 100n;
+  const formatted = formatUnits(rawWei, decimals);
+  if (percent === 100) {
+    return formatted.includes(".")
+      ? formatted.replace(/\.?0+$/, "")
+      : formatted;
+  }
+  const [intPart, decPart = ""] = formatted.split(".");
+  const trimmedDec = decPart.slice(0, 6).replace(/0+$/, "");
+  return trimmedDec ? `${intPart}.${trimmedDec}` : intPart;
 }
 
 export default function MobileBuyEcoin({
@@ -73,6 +128,7 @@ export default function MobileBuyEcoin({
   price,
   previewAmountOut,
   previewLoading,
+  usdtBalance: propUsdtBalance,
   calculation,
   handleSwap,
   txMining,
@@ -80,6 +136,36 @@ export default function MobileBuyEcoin({
 }: MobileBuyEcoinProps) {
   const [activeTab, setActiveTab] = useState<string>("converter");
   const [tradeMode, setTradeMode] = useState<"buy" | "sell">("buy");
+  const [selectedPercent, setSelectedPercent] = useState<number | null>(null);
+
+  const { data: onChainUsdt, isLoading: isUsdtLoading } = useBalance({
+    address: address as `0x${string}` | undefined,
+    token: USDT_BSC_ADDRESS,
+    chainId: bsc.id,
+    query: {
+      enabled: Boolean(isConnected && address),
+      refetchInterval: 15_000,
+    },
+  });
+
+  const usdtDecimals = onChainUsdt?.decimals ?? 18;
+  const usdtBalanceWei = onChainUsdt?.value ?? 0n;
+
+  const numericUsdtBalance =
+    propUsdtBalance !== undefined
+      ? Number(propUsdtBalance) || 0
+      : onChainUsdt
+      ? Number(formatUnits(onChainUsdt.value, usdtDecimals))
+      : 0;
+
+  const formattedUsdtBalance = isConnected
+    ? isUsdtLoading && propUsdtBalance === undefined
+      ? "..."
+      : numericUsdtBalance.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: numericUsdtBalance < 1 ? 6 : 4,
+        })
+    : "0.00";
 
   const menuItems = [
     { id: "converter", label: "Converter", icon: ArrowLeftRight },
@@ -87,23 +173,82 @@ export default function MobileBuyEcoin({
     { id: "carteira", label: "Portfolio", icon: Wallet },
   ];
 
-  const estimatedEcoinOut =
+  const normalizedAmount = getNormalizedNumericAmount(amount);
+  const numericAmount = normalizedAmount ? Number(normalizedAmount) : 0;
+  const isValidAmount =
+    Number.isFinite(numericAmount) &&
+    numericAmount > 0 &&
+    !Number.isNaN(numericAmount);
+
+  const rawEstimatedOut =
     previewAmountOut > 0n
-      ? (Number(previewAmountOut) / 1e18).toLocaleString("en-US", {
-          maximumFractionDigits: 4,
-        })
+      ? Number(previewAmountOut) / 1e18
       : calculation.output > 0
-      ? calculation.output.toLocaleString("en-US", {
-          maximumFractionDigits: 4,
+      ? calculation.output
+      : 0;
+
+  const estimatedEcoinOut =
+    rawEstimatedOut > 0
+      ? rawEstimatedOut.toLocaleString("en-US", {
+          minimumFractionDigits: rawEstimatedOut < 1 ? 2 : 0,
+          maximumFractionDigits: rawEstimatedOut < 1 ? 8 : 4,
         })
       : "0.00";
 
   const inputFontSize = getDynamicNumberSize(amount || "0.00");
   const outputFontSize = getDynamicNumberSize(estimatedEcoinOut);
 
+  const handleAmountChange = (rawValue: string) => {
+    setSelectedPercent(null);
+    const nextValue = sanitizeDecimalInput(rawValue, 18);
+    setAmount(nextValue);
+  };
+
+  const handleAmountBlur = () => {
+    const normalized = getNormalizedNumericAmount(amount);
+    if (normalized !== amount) {
+      setAmount(normalized);
+    }
+  };
+
+  const handlePercentSelect = (percent: number) => {
+    if (!isConnected || numericUsdtBalance <= 0) return;
+    setSelectedPercent(percent);
+
+    if (onChainUsdt && propUsdtBalance === undefined) {
+      const exactAmount = calculatePercentageAmount(
+        usdtBalanceWei,
+        usdtDecimals,
+        percent
+      );
+      setAmount(exactAmount);
+      return;
+    }
+
+    const calc =
+      percent === 100
+        ? numericUsdtBalance
+        : (numericUsdtBalance * percent) / 100;
+    const formatted =
+      percent === 100
+        ? String(calc)
+        : calc.toFixed(6).replace(/\.?0+$/, "");
+    setAmount(sanitizeDecimalInput(formatted, 18));
+  };
+
+  const onSubmitBuy = () => {
+    const normalized = getNormalizedNumericAmount(amount);
+    if (!normalized || Number(normalized) <= 0 || txMining) return;
+    if (normalized !== amount) {
+      setAmount(normalized);
+    }
+    handleSwap();
+  };
+
   return (
     <main
       translate="no"
+      data-no-translate="true"
       className="notranslate min-h-[100dvh] bg-[#020617] text-white pb-28 pt-4 px-4 relative selection:bg-yellow-500/30 overflow-x-hidden"
     >
       {/* Ambient Background Glows */}
@@ -126,7 +271,11 @@ export default function MobileBuyEcoin({
           </div>
         </div>
 
-        <div className="shrink-0 whitespace-nowrap bg-yellow-500/10 border border-yellow-500/30 px-2.5 py-1.5 rounded-xl text-[clamp(9px,2.7vw,11px)] font-mono font-bold text-yellow-400 leading-none">
+        <div
+          translate="no"
+          data-no-translate="true"
+          className="notranslate shrink-0 whitespace-nowrap bg-yellow-500/10 border border-yellow-500/30 px-2.5 py-1.5 rounded-xl text-[clamp(9px,2.7vw,11px)] font-mono font-bold text-yellow-400 leading-none"
+        >
           1 E-Coin ={" "}
           <span className="text-white">
             {price > 0 ? price.toFixed(7) : "—"}
@@ -218,36 +367,63 @@ export default function MobileBuyEcoin({
                         transition={{ duration: 0.2 }}
                         className="space-y-4"
                       >
-                        {/* BOX 1: SPEND (USDT) */}
-                        <div className="bg-black/40 border border-white/10 focus-within:border-emerald-500/50 rounded-2xl p-4 transition-colors">
-                          <div className="flex items-center justify-between mb-2.5">
-                            <span className="text-[10px] font-mono uppercase tracking-widest text-white/50">
-                              Spend · Pagar com
+                        {/* BOX 1: SPEND (USDT) — NÃO TRADUZÍVEL */}
+                        <div
+                          translate="no"
+                          data-no-translate="true"
+                          className="notranslate bg-black/40 border border-white/10 focus-within:border-emerald-500/50 rounded-2xl p-4 transition-colors space-y-3"
+                        >
+                          {/* SALDO DISPONÍVEL ACIMA DO INPUT */}
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                            <span className="uppercase tracking-widest text-white/45">
+                              Spend · Disponível:
                             </span>
-                            <div className="flex items-center gap-1.5">
-                              {[10, 50, 100].map((preset) => (
-                                <button
-                                  key={preset}
-                                  type="button"
-                                  onClick={() => setAmount(String(preset))}
-                                  className="px-2 py-0.5 rounded-md bg-white/5 active:bg-emerald-500/25 text-[10px] font-mono text-white/60 active:text-emerald-300 transition-colors"
-                                >
-                                  ${preset}
-                                </button>
-                              ))}
-                            </div>
+                            <span className="font-bold text-emerald-400">
+                              {formattedUsdtBalance} USDT
+                            </span>
                           </div>
 
-                          <div className="flex items-center justify-between gap-3">
+                          {/* BARRA DE PERCENTAGENS (10%, 25%, 50%, 75%, 100%) */}
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {PERCENT_PRESETS.map((pct) => {
+                              const isSelected = selectedPercent === pct;
+                              const disabled =
+                                !isConnected || numericUsdtBalance <= 0;
+                              return (
+                                <button
+                                  key={pct}
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => handlePercentSelect(pct)}
+                                  className={`py-1 rounded-lg text-[10px] font-mono font-bold transition-all disabled:opacity-30 ${
+                                    isSelected
+                                      ? "bg-emerald-500 text-black shadow-[0_0_8px_rgba(16,185,129,0.35)]"
+                                      : "bg-white/5 active:bg-emerald-500/25 text-white/70 border border-white/5"
+                                  }`}
+                                >
+                                  {pct}%
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* INPUT NUMÉRICO + TOKEN USDT */}
+                          <div className="flex items-center justify-between gap-3 pt-0.5">
                             <input
                               type="text"
                               inputMode="decimal"
+                              autoComplete="off"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              translate="no"
+                              data-no-translate="true"
                               value={amount}
                               onChange={(e) =>
-                                setAmount(e.target.value.replace(",", "."))
+                                handleAmountChange(e.target.value)
                               }
+                              onBlur={handleAmountBlur}
                               placeholder="0.00"
-                              className={`flex-1 min-w-0 bg-transparent outline-none ${inputFontSize} leading-tight font-mono font-black text-white placeholder:text-white/20 transition-all duration-150`}
+                              className={`notranslate flex-1 min-w-0 bg-transparent outline-none ${inputFontSize} leading-tight font-mono font-black text-white placeholder:text-white/20 transition-all duration-150`}
                             />
 
                             {/* BADGE MOEDA USDT */}
@@ -269,8 +445,12 @@ export default function MobileBuyEcoin({
                           </div>
                         </div>
 
-                        {/* BOX 2: RECEIVE (E-COIN) */}
-                        <div className="bg-black/30 border border-white/5 rounded-2xl p-4">
+                        {/* BOX 2: RECEIVE (E-COIN) — NÃO TRADUZÍVEL */}
+                        <div
+                          translate="no"
+                          data-no-translate="true"
+                          className="notranslate bg-black/30 border border-white/5 rounded-2xl p-4"
+                        >
                           <div className="flex items-center justify-between mb-2.5">
                             <span className="text-[10px] font-mono uppercase tracking-widest text-white/50">
                               Receive ≈ · Você recebe
@@ -309,7 +489,11 @@ export default function MobileBuyEcoin({
                         </div>
 
                         {/* COTAÇÃO RESUMIDA */}
-                        <div className="flex items-center justify-between px-1 text-[11px] font-mono text-white/45">
+                        <div
+                          translate="no"
+                          data-no-translate="true"
+                          className="notranslate flex items-center justify-between px-1 text-[11px] font-mono text-white/45"
+                        >
                           <span>
                             1 E-Coin ≈{" "}
                             {price > 0 ? price.toFixed(7) : "—"} USDT
@@ -340,10 +524,8 @@ export default function MobileBuyEcoin({
                           <div className="space-y-2.5 pt-1">
                             <button
                               type="button"
-                              onClick={handleSwap}
-                              disabled={
-                                !amount || Number(amount) <= 0 || txMining
-                              }
+                              onClick={onSubmitBuy}
+                              disabled={!isValidAmount || txMining}
                               className="w-full py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-gradient-to-r from-emerald-500 to-teal-600 text-black shadow-lg shadow-emerald-500/20 disabled:opacity-30 active:scale-[0.98] transition-all"
                             >
                               {txMining
