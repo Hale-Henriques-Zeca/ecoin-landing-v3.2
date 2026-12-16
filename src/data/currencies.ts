@@ -20,7 +20,7 @@ export const currencies = [
   { code: "XAF", name: "Franco CFA da África Central (Central African Republic)", flag: "/flags/Central African Republic.jpg" },
   { code: "XAF", name: "Franco CFA da África Central (Chad)", flag: "/flags/Chad.jpg" },
   { code: "KMF", name: "Franco Comorense (Comoros)", flag: "/flags/Comoros.jpg" },
-  { code: "XAF", name: "Franco CFA da África Central (Congo)", flag: "/flags/Congo.jpg" },
+  { code: "XAF", name: "Franco CFA da África Central (Congo)", flag: "/flags/Republic of the Congo.jpg" },
   { code: "CDF", name: "Franco Congolês (DR Congo)", flag: "/flags/Republic of the Congo.jpg" },
   { code: "XOF", name: "West African CFA Franc (Ivory Coast)", flag: "/flags/Ivory Coast.jpg" },
   { code: "DJF", name: "Franco Djiboutiano (Djibouti)", flag: "/flags/Djibouti.jpg" },
