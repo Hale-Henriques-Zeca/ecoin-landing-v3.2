@@ -41,7 +41,7 @@
     "jose": "^6.2.15",
     "jspdf": "^3.0.4",
     "jspdf-autotable": "^5.0.2",
-    "lightweight-charts": "^5.1.0",
+    "lightweight-charts": "^5.4.0",
     "lucide-react": "^0.555.0",
     "next": "^16.0.10",
     "next-auth": "^4.24.15",

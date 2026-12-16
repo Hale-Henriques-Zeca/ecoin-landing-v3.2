@@ -1,7 +1,17 @@
+import { CONTRACTS } from "@/lib/contracts/contracts";
+
 export const REFRESH_PRICE = 10000;
-export const REFRESH_CHART = 15000;
+export const REFRESH_CHART = 30000;
 export const NETWORK = "BSC Mainnet";
 
-// Insira aqui os endereços reais do contrato e do par na PancakeSwap V2
-export const ECOIN_TOKEN_ADDRESS = "0xDf69235019cc416dd5Be75dfc0eDc922aB4b5964";
-export const PANCAKE_PAIR_ADDRESS = "0xSEU_PAIR_ADDRESS_AQUI";
+export const ECOIN_TOKEN_ADDRESS = CONTRACTS.ECOIN;
+export const USDT_TOKEN_ADDRESS = CONTRACTS.USDT;
+export const CORPORATE_SWAP_ADDRESS = CONTRACTS.CORPORATE_SWAP;
+export const LIQUIDITY_POOL_ADDRESS = CONTRACTS.LIQUIDITY_POOL;
+export const PANCAKE_INFINITY_POOL_MANAGER =
+  CONTRACTS.PANCAKE_INFINITY_POOL_MANAGER;
+export const PANCAKE_INFINITY_POOL_ID = CONTRACTS.PANCAKE_INFINITY_POOL_ID;
+
+export const GECKOTERMINAL_BASE = "https://api.geckoterminal.com/api/v2";
+export const CANDLE_STORAGE_PREFIX = "ekd_ecoin_ohlcv_v2";
+export const PRICE_REF_STORAGE_KEY = "ekd_ecoin_24h_ref_v2";

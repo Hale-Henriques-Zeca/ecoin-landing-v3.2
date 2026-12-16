@@ -1,12 +1,18 @@
-import { ethers } from "ethers";
+import { createPublicClient, fallback, http } from "viem";
+import { bsc } from "wagmi/chains";
 import { NETWORK } from "../constants";
 
-// Provider público para a BNB Smart Chain (BSC) compatível com ethers v6
-const BSC_RPC_URL = "https://bsc-dataseed.binance.org/";
-
-export const provider = new ethers.JsonRpcProvider(BSC_RPC_URL);
+export const bscClient = createPublicClient({
+  chain: bsc,
+  transport: fallback([
+    http("https://bsc-dataseed.binance.org"),
+    http("https://bsc-dataseed1.defibit.io"),
+    http("https://bsc-dataseed1.ninicoin.io"),
+    http("https://bsc.publicnode.com"),
+  ]),
+});
 
 export const blockchainService = {
-  provider,
+  client: bscClient,
   network: NETWORK,
 };
