@@ -24,6 +24,7 @@ interface StoredActivity {
 export interface ActivityRecord {
   user: string;
   activityTypeHash: Hex;
+  activityCode: string;
   activityLabel: string;
   token: string;
   amount: number;
@@ -35,32 +36,32 @@ export interface ActivityRecord {
   transactionHash?: Hex;
 }
 
-// Mapeamento completo sincronizado com todas as atividades do contrato inteligente
+// Mapeamento 100% sincronizado com TODAS as constantes bytes32 do EdenActivityRegistry.sol
 const ACTIVITY_NAMES: Record<string, string> = {
-  // Transações básicas e staking
+  // ===== Transações básicas e Staking =====
   DEPOSIT: "Depósito",
   WITHDRAWAL: "Levantamento",
   ADD_PROFIT_MARGIN: "Staking / Margem",
   REMOVE_PROFIT_MARGIN: "Remover Staking",
   PROFIT: "Lucro Recebido",
-  
-  // Referências e Códigos
+
+  // ===== Referências e Códigos =====
   REFERRAL: "Comissão de Referral",
   REFERRAL_CLAIM: "Resgate de Referral",
-  REFERRAL_COMMISSION_CLAIM: "Comissão de Referral",
+  REFERRAL_COMMISSION_CLAIM: "Saque de Comissão de Referral",
   LINK_UPLINE: "Vínculo de Referência",
   REFERRAL_CODE_REGISTERED: "Registo de Código",
 
-  // Capacidade e Resgates
+  // ===== Capacidade e Resgates =====
   ADD_PROFIT_CAPACITY: "Emissão de Selo CS",
   CLAIM: "Resgate / Claim",
 
-  // Trading e Investimento
+  // ===== Trading e Investimento =====
   TRADING: "Trading",
   INVESTMENT: "Investimento",
   CONVERSION: "Conversão / Swap",
 
-  // Gestão de Tokens
+  // ===== Gestão de Tokens =====
   OFFICIAL_TOKEN_REGISTERED: "Registo de Token Oficial",
   CUSTOM_TOKEN_ADDED: "Token Personalizado Adicionado",
   CUSTOM_TOKEN_REMOVED: "Token Personalizado Removido",
@@ -68,7 +69,7 @@ const ACTIVITY_NAMES: Record<string, string> = {
   CUSTOM_TOKEN_TRANSFERRED: "Transferência de Token",
   CUSTOM_TOKEN_APPROVED: "Aprovação de Token",
 
-  // Segurança e Sessões da Carteira
+  // ===== Segurança e Sessões da Carteira =====
   WALLET_RECOVERY: "Recuperação de Carteira",
   SESSION_CREATED: "Sessão Criada",
   SESSION_REVOKED: "Sessão Revogada",
@@ -85,39 +86,59 @@ const ACTIVITY_NAMES: Record<string, string> = {
   SECURITY_OPERATOR_UPDATED: "Operador de Segurança Atualizado",
   WALLET_GUARDIAN_FACTORY_UPDATED: "Fábrica de Guardian Atualizada",
 
-  // Patrocínio de Gás e Transferências
+  // ===== Patrocínio de Gás e Transferências =====
   GAS_SPONSORSHIP_AUTHORIZED: "Patrocínio de Gas Autorizado",
   GAS_SPONSORSHIP_COMPLETED: "Patrocínio de Gas Concluído",
   TRANSFER: "Transferência",
   SERVICE_FEE: "Taxa de Serviço",
 
-  // Operações de Wallet & Batch
+  // ===== Operações de Wallet & Batch =====
   WALLET_CREATED: "Carteira Criada",
   WALLET_EXECUTED: "Operação de Carteira",
   WALLET_BATCH_EXECUTED: "Operações em Lote",
   WALLET_SESSION_EXECUTED: "Operação por Sessão",
 
-  // Airdrop
+  // ===== Airdrop =====
   AIRDROP_CLAIM: "Airdrop Claim",
-  AIRDROP_SERVICE_FEE: "Taxa de Serviço",
+  AIRDROP_SERVICE_FEE: "Taxa de Serviço Airdrop",
   AIRDROP_REFERRAL: "Referência de Airdrop",
 
-  // Purchase / Corporate Swap (Alinhado com keccak256("BUY_E-COIN"))
+  // ===== Purchase / Corporate Swap =====
   "BUY_E-COIN": "Buy E-Coin",
   PURCHASE: "Buy E-Coin",
+
+  // ===== ePay Agent Hub (Operações, Comissões & Saque de Salário) =====
+  EPAY_CASH_IN: "Depósito via Agente ePay (Cash-In)",
+  EPAY_CASH_OUT: "Levantamento via Agente ePay (Cash-Out)",
+  EPAY_CASH_IN_COMMISSION: "Comissão de Depósito Agente (Cash-In)",
+  EPAY_CASH_OUT_COMMISSION: "Comissão de Levantamento Agente (Cash-Out)",
+  AGENT_COMMISSION: "Comissão de Rede Agente ePay",
+  AGENT_SALARY_COMMISSION: "Comissão de Salário / Liderança ePay",
+  AGENT_COMMISSION_WITHDRAW: "Saque de Comissões de Agente ePay",
+  SALARY_CLAIM: "Saque de Salário / Prêmio Team Leader",
+
+  // ===== ePay Merchant Hub — Paga Fácil (Pagamentos, Comissões, Prêmios & Liderança) =====
+  EPAY_MERCHANT_PAY: "Pagamento Paga Fácil (Merchant Pay)",
+  EPAY_MERCHANT_RECEIVE: "Recebimento Paga Fácil (Merchant)",
+  MERCHANT_COMMISSION_CREDIT: "Comissão Cashback Comerciante Creditada",
+  MERCHANT_COMMISSION_WITHDRAW: "Saque de Comissões do Comerciante",
+  MERCHANT_PRIZE_CLAIM: "Saque de Prêmio Paga Fácil (Prize Pool)",
+  MERCHANT_LEADER_COMMISSION: "Comissão de Merchant Leader",
 };
 
-const HASH_LABEL_MAP = new Map<string, string>(
-  Object.entries(ACTIVITY_NAMES).map(([key, label]) => [
-    keccak256(toBytes(key)).toLowerCase(),
-    label,
+const HASH_INFO_MAP = new Map<string, { code: string; label: string }>(
+  Object.entries(ACTIVITY_NAMES).map(([code, label]) => [
+    keccak256(toBytes(code)).toLowerCase(),
+    { code, label },
   ])
 );
 
-function parseActivityLabel(hash: string): string {
+function parseActivityInfo(hash: string): { code: string; label: string } {
   return (
-    HASH_LABEL_MAP.get(hash.toLowerCase()) ??
-    "Atividade no Protocolo"
+    HASH_INFO_MAP.get(hash.toLowerCase()) ?? {
+      code: "UNKNOWN",
+      label: "Atividade no Protocolo",
+    }
   );
 }
 
@@ -125,10 +146,13 @@ function mapStoredActivity(
   record: StoredActivity,
   user: string
 ): ActivityRecord {
+  const { code, label } = parseActivityInfo(record.activityType);
+
   return {
     user,
     activityTypeHash: record.activityType,
-    activityLabel: parseActivityLabel(record.activityType),
+    activityCode: code,
+    activityLabel: label,
     token: getAddress(record.token || ZERO_ADDRESS),
     amount: Number(formatUnits(record.amount, 18)),
     source: getAddress(record.source || ZERO_ADDRESS),
@@ -147,22 +171,18 @@ export function useEdenActivityRegistry() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isError, setIsError] = useState(false);
 
-  const formattedAddress = address
-    ? getAddress(address)
-    : undefined;
+  const formattedAddress = address ? getAddress(address) : undefined;
 
-  const {
-    data: userActivityCount,
-    refetch: refetchLegacyCount,
-  } = useReadContract({
-    abi: edenActivityRegistryAbi,
-    address: CONTRACTS.EDEN_ACTIVITY_REGISTRY,
-    functionName: "activityCount",
-    args: formattedAddress ? [formattedAddress] : undefined,
-    query: {
-      enabled: !!formattedAddress,
-    },
-  });
+  const { data: userActivityCount, refetch: refetchLegacyCount } =
+    useReadContract({
+      abi: edenActivityRegistryAbi,
+      address: CONTRACTS.EDEN_ACTIVITY_REGISTRY,
+      functionName: "activityCount",
+      args: formattedAddress ? [formattedAddress] : undefined,
+      query: {
+        enabled: !!formattedAddress,
+      },
+    });
 
   const fetchActivities = useCallback(
     async (offset = 0, append = false) => {
@@ -195,11 +215,7 @@ export function useEdenActivityRegistry() {
             address: CONTRACTS.EDEN_ACTIVITY_REGISTRY,
             abi: edenActivityRegistryAbi,
             functionName: "getUserActivities",
-            args: [
-              formattedAddress,
-              BigInt(offset),
-              BigInt(PAGE_SIZE),
-            ],
+            args: [formattedAddress, BigInt(offset), BigInt(PAGE_SIZE)],
           }),
         ]);
 
@@ -234,11 +250,7 @@ export function useEdenActivityRegistry() {
   }, [fetchActivities]);
 
   const loadMore = useCallback(() => {
-    if (
-      isLoading ||
-      isLoadingMore ||
-      activities.length >= storedCount
-    ) {
+    if (isLoading || isLoadingMore || activities.length >= storedCount) {
       return;
     }
 

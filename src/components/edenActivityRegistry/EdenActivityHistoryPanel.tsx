@@ -22,6 +22,10 @@ import {
   Tag,
   FileText,
   Key,
+  Store,
+  Award,
+  BadgeDollarSign,
+  Wallet,
 } from "lucide-react";
 import { erc20Abi } from "viem";
 import { useReadContracts } from "wagmi";
@@ -34,15 +38,16 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 // Mapeamento estático dos tokens principais do ecossistema EdenKingDom & BSC
 function buildKnownTokenMap(): Record<string, string> {
-  const map: Record<string, string> = {
-    [ZERO_ADDRESS]: "BNB",
-    "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": "BNB",
-    "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c": "WBNB",
-    "0xdf69235019cc416dd5be75dfc0edc922ab4b5964": "eCoin",
-    "0x55d398326f99059ff775485246999027b3197955": "USDT",
-    "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": "USDC",
-    "0xe9e7cea3dedca5984780bafc599bd69add087d56": "BUSD",
-  };
+  const tokenMap = new Map<string, string>([
+    [ZERO_ADDRESS, "BNB"],
+    ["0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "BNB"],
+    ["0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c", "WBNB"],
+    ["0xdf69235019cc416dd5be75dfc0edc922ab4b5964", "eCoin"],
+    ["0xf7543e5b4735c58a176269202847360aadfa83c1", "eDollar"],
+    ["0x55d398326f99059ff775485246999027b3197955", "USDT"],
+    ["0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", "USDC"],
+    ["0xe9e7cea3dedca5984780bafc599bd69add087d56", "BUSD"],
+  ]);
 
   const contractsRecord = CONTRACTS as Record<string, unknown>;
 
@@ -59,22 +64,22 @@ function buildKnownTokenMap(): Record<string, string> {
       upperKey === "ECOIN_TOKEN" ||
       upperKey === "ECOIN_ADDRESS"
     ) {
-      map[lowerAddr] = "eCoin";
+      tokenMap.set(lowerAddr, "eCoin");
     } else if (
       upperKey === "EDOLLAR" ||
       upperKey === "EDOLLAR_TOKEN" ||
       upperKey === "EUSD" ||
       upperKey === "E_USD"
     ) {
-      map[lowerAddr] = "eDollar";
+      tokenMap.set(lowerAddr, "eDollar");
     } else if (upperKey === "USDT" || upperKey === "USDT_TOKEN") {
-      map[lowerAddr] = "USDT";
+      tokenMap.set(lowerAddr, "USDT");
     } else if (upperKey === "ECGAS" || upperKey === "ECGAS_TOKEN") {
-      map[lowerAddr] = "ecGas";
+      tokenMap.set(lowerAddr, "ecGas");
     }
   }
 
-  return map;
+  return Object.fromEntries(tokenMap);
 }
 
 const KNOWN_TOKENS = buildKnownTokenMap();
@@ -94,147 +99,310 @@ function normalizeTokenSymbol(rawSymbol: string): string {
 }
 
 // Configuração única de ícone, cores e estilos para cada tipo de atividade do contrato
-function getActivityConfig(activityLabel: string) {
+function getActivityConfig(activityLabel: string, activityCode?: string) {
+  const code = (activityCode || "").toUpperCase();
   const label = (activityLabel || "").toLowerCase();
+  const displayLabel = activityLabel || "Atividade no Protocolo";
 
-  if (label.includes("buy e-coin") || label.includes("purchase")) {
+  // ===== 1. ePay Agent Hub =====
+  if (
+    code === "EPAY_CASH_IN" ||
+    (label.includes("cash-in") && !code.includes("COMMISSION"))
+  ) {
     return {
-      label: "Buy E-Coin",
+      label: displayLabel,
+      icon: ArrowDownLeft,
+      color: "text-[#00FF9C]",
+      bg: "bg-[#00FF9C]/15",
+      border: "border-[#00FF9C]/30 hover:border-[#00FF9C]/60",
+    };
+  }
+  if (
+    code === "EPAY_CASH_OUT" ||
+    (label.includes("cash-out") && !code.includes("COMMISSION"))
+  ) {
+    return {
+      label: displayLabel,
+      icon: ArrowUpRight,
+      color: "text-[#00C3FF]",
+      bg: "bg-[#00C3FF]/15",
+      border: "border-[#00C3FF]/30 hover:border-[#00C3FF]/60",
+    };
+  }
+  if (
+    code === "EPAY_CASH_IN_COMMISSION" ||
+    code === "EPAY_CASH_OUT_COMMISSION" ||
+    code === "AGENT_COMMISSION"
+  ) {
+    return {
+      label: displayLabel,
+      icon: BadgeDollarSign,
+      color: "text-emerald-400",
+      bg: "bg-emerald-500/15",
+      border: "border-emerald-500/30 hover:border-emerald-500/60",
+    };
+  }
+  if (code === "AGENT_COMMISSION_WITHDRAW") {
+    return {
+      label: displayLabel,
+      icon: Wallet,
+      color: "text-amber-400",
+      bg: "bg-amber-500/15",
+      border: "border-amber-500/30 hover:border-amber-500/60",
+    };
+  }
+
+  // ===== 2. Salários & Prêmios =====
+  if (
+    code === "SALARY_CLAIM" ||
+    code === "AGENT_SALARY_COMMISSION" ||
+    code === "MERCHANT_PRIZE_CLAIM" ||
+    label.includes("salário") ||
+    label.includes("salary")
+  ) {
+    return {
+      label: displayLabel,
+      icon: Award,
+      color: "text-[#D4AF37]",
+      bg: "bg-[#D4AF37]/15",
+      border: "border-[#D4AF37]/40 hover:border-[#D4AF37]/70",
+    };
+  }
+
+  // ===== 3. ePay Merchant Hub (Paga Fácil) =====
+  if (code === "EPAY_MERCHANT_PAY") {
+    return {
+      label: displayLabel,
+      icon: Store,
+      color: "text-[#ff007f]",
+      bg: "bg-[#ff007f]/15",
+      border: "border-[#ff007f]/30 hover:border-[#ff007f]/60",
+    };
+  }
+  if (code === "EPAY_MERCHANT_RECEIVE") {
+    return {
+      label: displayLabel,
+      icon: Store,
+      color: "text-[#00FF9C]",
+      bg: "bg-[#00FF9C]/15",
+      border: "border-[#00FF9C]/30 hover:border-[#00FF9C]/60",
+    };
+  }
+  if (
+    code === "MERCHANT_COMMISSION_CREDIT" ||
+    code === "MERCHANT_LEADER_COMMISSION"
+  ) {
+    return {
+      label: displayLabel,
+      icon: Coins,
+      color: "text-cyan-400",
+      bg: "bg-cyan-500/15",
+      border: "border-cyan-500/30 hover:border-cyan-500/60",
+    };
+  }
+  if (code === "MERCHANT_COMMISSION_WITHDRAW") {
+    return {
+      label: displayLabel,
+      icon: Wallet,
+      color: "text-amber-300",
+      bg: "bg-amber-500/15",
+      border: "border-amber-500/30 hover:border-amber-500/60",
+    };
+  }
+
+  // ===== 4. Atividades Originais do Ecossistema =====
+  if (
+    code === "BUY_E-COIN" ||
+    code === "PURCHASE" ||
+    label.includes("buy e-coin") ||
+    label.includes("purchase")
+  ) {
+    return {
+      label: displayLabel,
       icon: ShoppingBag,
       color: "text-[#D4AF37]",
       bg: "bg-[#D4AF37]/15",
       border: "border-[#D4AF37]/30 hover:border-[#D4AF37]/60",
     };
   }
-  if (label.includes("depósito") || label.includes("deposit")) {
+  if (
+    code === "DEPOSIT" ||
+    label.includes("depósito") ||
+    label.includes("deposit")
+  ) {
     return {
-      label: "Depósito",
+      label: displayLabel,
       icon: ArrowDownLeft,
       color: "text-emerald-400",
       bg: "bg-emerald-500/15",
       border: "border-emerald-500/30 hover:border-emerald-500/60",
     };
   }
-  if (label.includes("levantamento") || label.includes("withdrawal")) {
+  if (
+    code === "WITHDRAWAL" ||
+    label.includes("levantamento") ||
+    label.includes("withdrawal")
+  ) {
     return {
-      label: "Levantamento",
+      label: displayLabel,
       icon: ArrowUpRight,
       color: "text-rose-400",
       bg: "bg-rose-500/15",
       border: "border-rose-500/30 hover:border-rose-500/60",
     };
   }
-  if (label.includes("staking") || label.includes("margem")) {
+  if (
+    code === "ADD_PROFIT_MARGIN" ||
+    code === "ADD_PROFIT_CAPACITY" ||
+    label.includes("staking") ||
+    label.includes("margem")
+  ) {
     return {
-      label: "Staking / Margem",
+      label: displayLabel,
       icon: TrendingUp,
       color: "text-amber-400",
       bg: "bg-amber-500/15",
       border: "border-amber-500/30 hover:border-amber-500/60",
     };
   }
-  if (label.includes("remover staking") || label.includes("remove")) {
+  if (
+    code === "REMOVE_PROFIT_MARGIN" ||
+    label.includes("remover staking") ||
+    label.includes("remove")
+  ) {
     return {
-      label: "Remover Staking",
+      label: displayLabel,
       icon: RefreshCw,
       color: "text-yellow-600",
       bg: "bg-yellow-600/15",
       border: "border-yellow-600/30 hover:border-yellow-600/60",
     };
   }
-  if (label.includes("lucro") || label.includes("profit")) {
+  if (
+    code === "PROFIT" ||
+    code === "CLAIM" ||
+    label.includes("lucro") ||
+    label.includes("profit")
+  ) {
     return {
-      label: "Lucro / Rendimento",
+      label: displayLabel,
       icon: Coins,
       color: "text-green-400",
       bg: "bg-green-500/15",
       border: "border-green-500/30 hover:border-green-500/60",
     };
   }
-  if (label.includes("referral") || label.includes("referência")) {
+  if (
+    code.includes("REFERRAL") ||
+    label.includes("referral") ||
+    label.includes("referência")
+  ) {
     return {
-      label: "Comissão de Referral",
+      label: displayLabel,
       icon: Users,
       color: "text-violet-400",
       bg: "bg-violet-500/15",
       border: "border-violet-500/30 hover:border-violet-500/60",
     };
   }
-  if (label.includes("registo de código") || label.includes("code_registered")) {
+  if (
+    code === "REFERRAL_CODE_REGISTERED" ||
+    label.includes("registo de código")
+  ) {
     return {
-      label: "Registo de Código",
+      label: displayLabel,
       icon: Key,
       color: "text-sky-400",
       bg: "bg-sky-500/15",
       border: "border-sky-500/30 hover:border-sky-500/60",
     };
   }
-  if (label.includes("vínculo") || label.includes("upline")) {
+  if (
+    code === "LINK_UPLINE" ||
+    label.includes("vínculo") ||
+    label.includes("upline")
+  ) {
     return {
-      label: "Vínculo de Referência",
+      label: displayLabel,
       icon: Users,
       color: "text-indigo-400",
       bg: "bg-indigo-500/15",
       border: "border-indigo-500/30 hover:border-indigo-500/60",
     };
   }
-  if (label.includes("trading")) {
+  if (code === "TRADING" || label.includes("trading")) {
     return {
-      label: "Trading",
+      label: displayLabel,
       icon: Zap,
       color: "text-cyan-400",
       bg: "bg-cyan-500/15",
       border: "border-cyan-500/30 hover:border-cyan-500/60",
     };
   }
-  if (label.includes("investimento") || label.includes("investment")) {
+  if (code === "INVESTMENT" || label.includes("investimento")) {
     return {
-      label: "Investimento",
+      label: displayLabel,
       icon: Shield,
       color: "text-blue-400",
       bg: "bg-blue-500/15",
       border: "border-blue-500/30 hover:border-blue-500/60",
     };
   }
-  if (label.includes("conversão") || label.includes("swap")) {
+  if (
+    code === "CONVERSION" ||
+    label.includes("conversão") ||
+    label.includes("swap")
+  ) {
     return {
-      label: "Conversão / Swap",
+      label: displayLabel,
       icon: Repeat,
       color: "text-teal-400",
       bg: "bg-teal-500/15",
       border: "border-teal-500/30 hover:border-teal-500/60",
     };
   }
-  if (label.includes("bloqueada") || label.includes("frozen")) {
+  if (
+    code === "WALLET_FROZEN" ||
+    label.includes("bloqueada") ||
+    label.includes("frozen")
+  ) {
     return {
-      label: "Carteira Congelada",
+      label: displayLabel,
       icon: Lock,
       color: "text-red-500",
       bg: "bg-red-500/15",
       border: "border-red-500/30 hover:border-red-500/60",
     };
   }
-  if (label.includes("desbloqueada") || label.includes("unfrozen")) {
+  if (
+    code === "WALLET_UNFROZEN" ||
+    label.includes("desbloqueada") ||
+    label.includes("unfrozen")
+  ) {
     return {
-      label: "Carteira Descongelada",
+      label: displayLabel,
       icon: Unlock,
       color: "text-emerald-500",
       bg: "bg-emerald-500/15",
       border: "border-emerald-500/30 hover:border-emerald-500/60",
     };
   }
-  if (label.includes("airdrop")) {
+  if (code.includes("AIRDROP") || label.includes("airdrop")) {
     return {
-      label: "Airdrop Claim",
+      label: displayLabel,
       icon: Gift,
       color: "text-fuchsia-400",
       bg: "bg-fuchsia-500/15",
       border: "border-fuchsia-500/30 hover:border-fuchsia-500/60",
     };
   }
-  if (label.includes("taxa") || label.includes("fee")) {
+  if (
+    code === "SERVICE_FEE" ||
+    label.includes("taxa") ||
+    label.includes("fee")
+  ) {
     return {
-      label: "Taxa de Serviço",
+      label: displayLabel,
       icon: Tag,
       color: "text-orange-400",
       bg: "bg-orange-500/15",
@@ -243,7 +411,7 @@ function getActivityConfig(activityLabel: string) {
   }
 
   return {
-    label: activityLabel || "Atividade no Protocolo",
+    label: displayLabel,
     icon: FileText,
     color: "text-zinc-300",
     bg: "bg-zinc-500/15",
@@ -312,7 +480,10 @@ export default function MiningHistoryPanel() {
     return combined;
   }, [unknownTokenAddresses, onChainSymbols]);
 
-  const getTokenDisplayName = (token?: string, amount?: number): string | null => {
+  const getTokenDisplayName = (
+    token?: string,
+    amount?: number
+  ): string | null => {
     if (!token) return null;
     const lower = token.toLowerCase();
 
@@ -403,7 +574,10 @@ export default function MiningHistoryPanel() {
       {activities.length > 0 && (
         <div className="max-h-[500px] space-y-3 overflow-y-auto pr-1">
           {activities.map((act, index) => {
-            const config = getActivityConfig(act.activityLabel);
+            const config = getActivityConfig(
+              act.activityLabel,
+              act.activityCode
+            );
             const IconComponent = config.icon;
             const tokenName = getTokenDisplayName(act.token, act.amount);
 
