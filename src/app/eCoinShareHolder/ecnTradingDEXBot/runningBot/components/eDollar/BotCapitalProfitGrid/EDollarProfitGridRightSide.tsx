@@ -6,6 +6,8 @@ import { formatUnits } from 'viem';
 import { RunningBotItem } from '../../../../types/ecnTrading';
 import { CONTRACTS } from '@/lib/contracts/contracts';
 import { eDollarMiningStakingAbi } from '@/lib/abis/eDollarMining/eDollarMiningStakingAbi';
+import { useMiningStakingeDollar } from '@/hooks/eDollarMining/useMiningStakingeDollar';
+import { useEpayLiveRates } from '@/hooks/ePayAgentSystem/useEpayLiveRates';
 
 interface EDollarProfitGridRightSideProps {
   bot: RunningBotItem;
@@ -19,21 +21,21 @@ export default function EDollarProfitGridRightSide({
   onOpenWithdrawProfit,
 }: EDollarProfitGridRightSideProps) {
   const { address } = useAccount();
+  const mining = useMiningStakingeDollar();
+  const { ecoinPriceUsd } = useEpayLiveRates('USD');
 
-  // 📊 Leitura do saldo pendente exclusivamente em eDollar / eUSD (index 1)
   const { data: pending } = useReadContract({
     abi: eDollarMiningStakingAbi,
     address: CONTRACTS.MINING_STAKING,
     functionName: 'pendingRewards',
     chainId: 56,
     args: address ? [address] : undefined,
-    query: {
-      enabled: Boolean(address),
-      refetchInterval: 10000,
-    },
+    query: { enabled: Boolean(address), refetchInterval: 10000 },
   });
 
   const pendingEUSD = pending ? Number(formatUnits(pending[1], 18)) : 0;
+  const stakedUsd = Number(mining.userStake || 0) * (ecoinPriceUsd || 0);
+  const realPercent = stakedUsd > 0 ? (pendingEUSD / stakedUsd) * 100 : 0;
 
   return (
     <div className="p-3 bg-gradient-to-br from-blue-950/70 to-indigo-950/50 border-l border-blue-500/20 flex flex-col justify-between">
@@ -45,11 +47,10 @@ export default function EDollarProfitGridRightSide({
           {pendingEUSD.toFixed(9)} EUSD
         </span>
         <span className="text-[10px] text-blue-400 font-semibold block mb-3 font-mono">
-          ({bot.lucroRealizadoPercent})
+          ({realPercent > 0 ? '+' : ''}{realPercent.toFixed(4)}%)
         </span>
       </div>
 
-      {/* Botões de Ação de Lucro (+ Add Capacity / Collect Profit) */}
       <div className="flex items-center gap-2 pt-2 border-t border-blue-500/20">
         <button
           type="button"

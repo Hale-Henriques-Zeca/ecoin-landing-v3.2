@@ -28,44 +28,19 @@ export default function ProfitGridRightSide({
     chainId: 56,
   } as const;
 
-  // 📊 Leitura multicall direta para espelhar exatamente o cálculo de _update() no contrato
   const { data: reads, refetch } = useReadContracts({
     contracts: address
       ? [
-          {
-            ...contractConfig,
-            functionName: 'pendingRewards',
-            args: [address],
-          },
-          {
-            ...contractConfig,
-            functionName: 'users',
-            args: [address],
-          },
-          {
-            ...contractConfig,
-            functionName: 'gasCapacity',
-            args: [address],
-          },
-          {
-            ...contractConfig,
-            functionName: 'gasConsumed',
-            args: [address],
-          },
-          {
-            ...contractConfig,
-            functionName: 'isMiningActive',
-            args: [address],
-          },
+          { ...contractConfig, functionName: 'pendingRewards', args: [address] },
+          { ...contractConfig, functionName: 'users', args: [address] },
+          { ...contractConfig, functionName: 'gasCapacity', args: [address] },
+          { ...contractConfig, functionName: 'gasConsumed', args: [address] },
+          { ...contractConfig, functionName: 'isMiningActive', args: [address] },
         ]
       : [],
-    query: {
-      enabled: Boolean(address),
-      refetchInterval: 10000,
-    },
+    query: { enabled: Boolean(address), refetchInterval: 10000 },
   });
 
-  // Cálculo normalizado em bigint (evita exibir overflow que o contrato devolve ao buffer)
   const hasAllReads =
     Boolean(address) &&
     reads?.[0]?.status === 'success' &&
@@ -75,10 +50,12 @@ export default function ProfitGridRightSide({
     reads?.[4]?.status === 'success';
 
   let pendingECoin = Number(mining.pendingECoin ?? 0);
+  let stakedECoin = Number(mining.userStake ?? 0);
 
   if (hasAllReads && reads) {
     const rawPendingBN = (reads[0].result as bigint) ?? 0n;
     const userTuple = reads[1].result as readonly [bigint, bigint, bigint];
+    stakedECoin = Number(formatUnits(userTuple?.[0] ?? 0n, 18));
     const storedPendingBN = userTuple?.[2] ?? 0n;
     const gasCapacityBN = (reads[2].result as bigint) ?? 0n;
     const gasConsumedBN = (reads[3].result as bigint) ?? 0n;
@@ -86,17 +63,17 @@ export default function ProfitGridRightSide({
 
     const unclaimedBN =
       rawPendingBN > storedPendingBN ? rawPendingBN - storedPendingBN : 0n;
-
     const remainingGasBN =
       isMiningActive && gasCapacityBN > gasConsumedBN
         ? gasCapacityBN - gasConsumedBN
         : 0n;
-
     const acceptedBN =
       unclaimedBN <= remainingGasBN ? unclaimedBN : remainingGasBN;
 
     pendingECoin = Number(formatUnits(storedPendingBN + acceptedBN, 18));
   }
+
+  const realPercent = stakedECoin > 0 ? (pendingECoin / stakedECoin) * 100 : 0;
 
   useEffect(() => {
     if (mining.claimConfirmed) {
@@ -114,11 +91,10 @@ export default function ProfitGridRightSide({
           {pendingECoin.toFixed(9)} eCoin
         </span>
         <span className="text-[10px] text-[#D4AF37] font-semibold block mb-3 font-mono">
-          ({bot.lucroRealizadoPercent})
+          ({realPercent > 0 ? '+' : ''}{realPercent.toFixed(4)}%)
         </span>
       </div>
 
-      {/* Botões de Ação de Lucro (+ Add Capacity / Collect Profit) */}
       <div className="flex items-center gap-2 pt-2 border-t border-[#D4AF37]/20">
         <button
           type="button"

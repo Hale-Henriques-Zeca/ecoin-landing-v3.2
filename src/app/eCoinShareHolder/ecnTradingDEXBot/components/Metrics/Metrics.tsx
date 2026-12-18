@@ -38,7 +38,7 @@ export default function Metrics() {
             }`}
           >
             <Coins className="w-3.5 h-3.5" />
-            <span>Ecossistema eCoin</span>
+            <span>Bot E-Coin</span>
           </button>
 
           <button
@@ -51,7 +51,7 @@ export default function Metrics() {
             }`}
           >
             <DollarSign className="w-3.5 h-3.5" />
-            <span>Ecossistema eDollar / USDT</span>
+            <span>Bot USDT/eDollar</span>
           </button>
         </div>
 
@@ -59,7 +59,7 @@ export default function Metrics() {
         {isECoin ? (
           <div className="flex items-center gap-2 text-[11px] font-mono">
             <span className="px-2.5 py-1 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 font-bold">
-              ⚡ eCoin Bot &amp; BuyBack Bot
+              ⚡ eCoin Bot
             </span>
           </div>
         ) : (

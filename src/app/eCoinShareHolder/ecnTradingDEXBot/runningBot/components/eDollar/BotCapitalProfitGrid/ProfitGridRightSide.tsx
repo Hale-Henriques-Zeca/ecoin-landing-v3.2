@@ -6,6 +6,8 @@ import { formatUnits } from 'viem';
 import { RunningBotItem } from '../../../../types/ecnTrading';
 import { CONTRACTS } from '@/lib/contracts/contracts';
 import { eDollarMiningStakingAbi } from '@/lib/abis/eDollarMining/eDollarMiningStakingAbi';
+import { useMiningStakingeDollar } from '@/hooks/eDollarMining/useMiningStakingeDollar';
+import { useEpayLiveRates } from '@/hooks/ePayAgentSystem/useEpayLiveRates';
 
 interface ProfitGridRightSideProps {
   bot: RunningBotItem;
@@ -19,6 +21,8 @@ export default function ProfitGridRightSide({
   onOpenWithdrawProfit,
 }: ProfitGridRightSideProps) {
   const { address } = useAccount();
+  const mining = useMiningStakingeDollar();
+  const { ecoinPriceUsd } = useEpayLiveRates('USD');
 
   const { data: pending } = useReadContract({
     abi: eDollarMiningStakingAbi,
@@ -26,9 +30,12 @@ export default function ProfitGridRightSide({
     functionName: 'pendingRewards',
     chainId: 56,
     args: address ? [address] : undefined,
+    query: { enabled: Boolean(address), refetchInterval: 10000 },
   });
 
   const pendingUSDT = pending ? Number(formatUnits(pending[0], 18)) : 0;
+  const stakedUsd = Number(mining.userStake || 0) * (ecoinPriceUsd || 0);
+  const realPercent = stakedUsd > 0 ? (pendingUSDT / stakedUsd) * 100 : 0;
 
   return (
     <div className="p-3 bg-gradient-to-br from-emerald-950/60 to-emerald-900/40 border-l border-emerald-500/20 flex flex-col justify-between">
@@ -40,11 +47,10 @@ export default function ProfitGridRightSide({
           {pendingUSDT.toFixed(9)} USDT
         </span>
         <span className="text-[10px] text-emerald-400 font-semibold block mb-3 font-mono">
-          ({bot.lucroRealizadoPercent})
+          ({realPercent > 0 ? '+' : ''}{realPercent.toFixed(4)}%)
         </span>
       </div>
 
-      {/* Botões de Ação de Lucro (+ Add Capacity / Collect Profit) */}
       <div className="flex items-center gap-2 pt-2 border-t border-emerald-500/20">
         <button
           type="button"

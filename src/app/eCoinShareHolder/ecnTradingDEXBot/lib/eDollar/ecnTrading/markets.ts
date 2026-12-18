@@ -1,6 +1,6 @@
 import { BotMarket } from '../../../types/ecnTrading';
 
-export const BOT_MARKETS: BotMarket[] = [
+export const BOT_MARKETS: (BotMarket & { href?: string; isAction?: boolean })[] = [
   {
     id: 'eCoinBot',
     pair: 'E-Coin Bot',
@@ -22,9 +22,12 @@ export const BOT_MARKETS: BotMarket[] = [
     icon: '$',
   },
   {
-    id: 'buybackBot',
-    pair: 'BuyBack Bot',
-    description: 'Pool de Recompensa Nativa (Compra na Baixa e venda na alta)',
-    icon: '🪙',
+    id: 'allBotsMarket',
+    pair: 'Ir ao Mercado dos Bots',
+    description: 'Explorar todos os ecnTrading Bots disponíveis',
+    icon: '🤖',
+    badge: 'VER TODOS',
+    href: '/eCoinShareHolder/ecnTradingDEXBot/bot',
+    isAction: true,
   },
 ];

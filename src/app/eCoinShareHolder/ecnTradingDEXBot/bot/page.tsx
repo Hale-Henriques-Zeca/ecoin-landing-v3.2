@@ -12,14 +12,6 @@ const markets = [
     badge: 'ECOIN',
   },
   {
-    id: 'buybackBot',
-    pair: 'BuyBack Bot',
-    desc: 'Pool de Recompra & Liquidez Nativa E-Coin',
-    icon: '🪙',
-    ecosystem: 'ECOIN' as const,
-    badge: 'BUYBACK',
-  },
-  {
     id: 'usdtBot',
     pair: 'USDT Bot',
     desc: 'Trade USDT com IA & DEX Stable Liquidity',

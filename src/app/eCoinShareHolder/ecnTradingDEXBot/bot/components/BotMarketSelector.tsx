@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import EcoinBotCard from './EcoinBotCard';
-import BuyBackBotCard from './BuyBackBotCard';
 import EDollarBotCard from './EDollarBotCard';
 import EcoinUSDTBotCard from './USDTBotCard';
 
@@ -16,7 +15,7 @@ export default function BotMarketSelector() {
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'ALL', label: 'Todos os Mercados' },
-          { id: 'ECOIN', label: 'eCoin & BuyBack' },
+          { id: 'ECOIN', label: 'eCoin' },
           { id: 'EDOLLAR', label: 'eDollar (E-USD)' },
           { id: 'USDT', label: 'USDT (Stable)' },
         ].map((tab) => (
@@ -47,18 +46,8 @@ export default function BotMarketSelector() {
           />
         )}
 
-        {/* 2. BuyBack (Alinhado com eCoin) */}
-        {(filter === 'ALL' || filter === 'ECOIN') && (
-          <BuyBackBotCard
-            id="buyback-ecoin"
-            pair="BUYBACK / E-COIN"
-            description="Motor inteligente de recompra e sustentação de liquidez com teto de lucro em eCoin."
-            icon="🔄"
-            isHot
-          />
-        )}
 
-        {/* 3. eDollar */}
+        {/* 2. eDollar */}
         {(filter === 'ALL' || filter === 'EDOLLAR') && (
           <EDollarBotCard
             id="edollar-usdt"
@@ -69,7 +58,7 @@ export default function BotMarketSelector() {
           />
         )}
 
-        {/* 4. USDT */}
+        {/* 3. USDT */}
         {(filter === 'ALL' || filter === 'USDT') && (
           <EcoinUSDTBotCard
             id="usdt-eusd"

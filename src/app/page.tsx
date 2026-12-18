@@ -62,17 +62,17 @@ export default function Home() {
       <div id="ECoinDevelopmentNotice" className="scroll-mt-28"><ECoinDevelopmentNotice /></div>
       <div id="LiquidityPanel" className="scroll-mt-28"><LiquidityPanel /></div>
       <div id="Chart" className="scroll-mt-28"><Chart /></div> 
-      <div id="advantages" className="scroll-mt-28"><SectionDivider label="Vantagens da E-Coin" /><ECoinBenefitsInfo /></div>
-      <div id="cashout-gateway" className="scroll-mt-28"><SectionDivider label="E-Coin Cash Out Gateway" /><ECoinCashOutInfo /></div>
-      <div id="buyback-engine" className="scroll-mt-28"><SectionDivider label="E-Coin (EdenKingDom Coin) Chart" /><BuyBackEngineChart /></div>
-      <div id="control-board" className="scroll-mt-28"><BuyBackSmartPoolDashboard /></div>
-      <div id="now-section" className="scroll-mt-28"><SectionDivider label="What’s happening now" /><NowSection /></div>
-      <div id="stay-loop" className="scroll-mt-28"><SectionDivider label="Stay in the loop" /><StayInLoopSection /></div>
-      <div id="global-events" className="scroll-mt-28"><SectionDivider label="Global Events & Conferences" /><EventsShowcase /></div>
-      <div id="builders-creators" className="scroll-mt-28"><SectionDivider label="Proof That Builders & Creators Grow Here" /><BuildersShowcase /></div>
-      <div id="ecosistema-ekd" className="scroll-mt-28"><SectionDivider label="ECOSSISTEMA EDENKINGDOM" /><Ecosystem /></div>
-      <div id="careers-ekd" className="scroll-mt-28"><SectionDivider label="Work at EKD Corporation" /><CareersPage /></div>
-      <div id="seguranca-ecoin" className="scroll-mt-28"><SectionDivider label="SEGURANÇA • E-COIN" /><Security /></div>
+      <div id="advantages" className="scroll-mt-28"><ECoinBenefitsInfo /></div>
+      <div id="cashout-gateway" className="scroll-mt-28"><ECoinCashOutInfo /></div>
+      <div id="buyback-engine" className="scroll-mt-28"><BuyBackEngineChart /></div>
+  
+      <div id="now-section" className="scroll-mt-28"><NowSection /></div>
+      <div id="stay-loop" className="scroll-mt-28"><StayInLoopSection /></div>
+      <div id="global-events" className="scroll-mt-28"><EventsShowcase /></div>
+      <div id="builders-creators" className="scroll-mt-28"><BuildersShowcase /></div>
+      <div id="ecosistema-ekd" className="scroll-mt-28"><Ecosystem /></div>
+      <div id="careers-ekd" className="scroll-mt-28"><CareersPage /></div>
+      <div id="seguranca-ecoin" className="scroll-mt-28"><Security /></div>
       <div id="roadmap-ecoin" className="scroll-mt-28"><SectionDivider label="ROADMAP • 2025 → 2027" /><Roadmap /></div>
       
       <Footer />
@@ -98,7 +98,6 @@ function FloatingDashboardMenu() {
     { label: "Carousel", target: "EcoinCarousel" },
     { label: "Development Notice", target: "ECoinDevelopmentNotice" },
     { label: "eCoin BuyBack Engine", target: "buyback-engine" },
-    { label: "ECGPSE CONTROL BOARD", target: "control-board" },
     { label: "What’s happening now", target: "now-section" },
     { label: "Stay in the loop", target: "stay-loop" },
     { label: "Global Events & Conferences", target: "global-events" },

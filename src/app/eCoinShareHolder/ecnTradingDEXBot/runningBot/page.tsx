@@ -1,9 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useAccount, useReadContracts } from 'wagmi';
+import { formatUnits } from 'viem';
 import { RunningBotItem } from '../types/ecnTrading';
 
-// Componentes e Modais exclusivos eCoin & BuyBack
+// Contratos, ABIs e Hooks para status real do Bot Gas (ecGas)
+import { CONTRACTS } from '@/lib/contracts/contracts';
+import { eCoinMiningStakingAbi } from '@/lib/abis/eCoinMining/eCoinMiningStakingAbi';
+import { useMiningStakingeCoin } from '@/hooks/eCoinMining/useMiningStakingeCoin';
+import { useMiningStakingeDollar } from '@/hooks/eDollarMining/useMiningStakingeDollar';
+import { useEcGas } from '@/hooks/eDollarMining/useEcGas';
+
+// Componentes e Modais exclusivos eCoin
 import ECoinAddMarginModal from './components/eCoin/AddMarginModal';
 import ECoinRemoveMarginModal from './components/eCoin/RemoveMarginModal';
 import ECoinAddCapacityModal from './components/eCoin/AddCapacityModal';
@@ -19,74 +28,173 @@ import EDollarWithdrawProfitModal from './components/eDollar/WithdrawProfitModal
 import EDollarBotDetailsModal from './components/eDollar/BotDetailsModal';
 import EDollarBotCapitalProfitGrid from './components/eDollar/BotCapitalProfitGrid';
 
-const initialBots: RunningBotItem[] = [
+// Estrutura base apenas de configuração dos bots (sem valores financeiros inventados)
+const BASE_BOTS: Omit<RunningBotItem, 'status'>[] = [
   {
     id: '1',
     pair: 'E-Coin Bot',
-    status: 'LIVE',
-    capitalTrading: '100 E-Coin',
+    capitalTrading: '—',
     capitalTradingUsd: 'Exclusivo eCoin Pool',
-    lucroRealizado: '+5.42 E-Coin',
-    lucroRealizadoPercent: '+5.42%',
-    lucroNaoRealizado: '+1.21 E-Coin',
-    lucroNaoRealizadoPercent: '+1.21%',
-    poolShare: '2.35%',
-    capacityRemaining: 85,
-  },
-  {
-    id: '2',
-    pair: 'BuyBack Bot',
-    status: 'LIVE',
-    capitalTrading: '100 E-Coin',
-    capitalTradingUsd: 'Liquidez Nativa eCoin',
-    lucroRealizado: '+5.93 E-Coin',
-    lucroRealizadoPercent: '+5.93%',
-    lucroNaoRealizado: '+0.84 E-Coin',
-    lucroNaoRealizadoPercent: '+0.84%',
-    poolShare: '3.12%',
-    capacityRemaining: 75,
+    lucroRealizado: '—',
+    lucroRealizadoPercent: '0.00%',
+    lucroNaoRealizado: '—',
+    lucroNaoRealizadoPercent: '0.00%',
+    poolShare: '0.00%',
+    capacityRemaining: 0,
   },
   {
     id: '3',
     pair: 'USDT Bot',
-    status: 'LIVE',
-    capitalTrading: '$100 000',
-    capitalTradingUsd: '$100 000',
-    lucroRealizado: '+$5 931',
-    lucroRealizadoPercent: '+5.93%',
-    lucroNaoRealizado: '+$842',
-    lucroNaoRealizadoPercent: '+0.84%',
-    poolShare: '3.12%',
-    capacityRemaining: 40,
+    capitalTrading: '—',
+    capitalTradingUsd: '—',
+    lucroRealizado: '—',
+    lucroRealizadoPercent: '0.00%',
+    lucroNaoRealizado: '—',
+    lucroNaoRealizadoPercent: '0.00%',
+    poolShare: '0.00%',
+    capacityRemaining: 0,
   },
   {
     id: '4',
     pair: 'eDollar Bot',
-    status: 'LIVE',
-    capitalTrading: '$100 000',
-    capitalTradingUsd: '$100 000',
-    lucroRealizado: '+12.45 EUSD',
-    lucroRealizadoPercent: '+12.45%',
-    lucroNaoRealizado: '+0.84 EUSD',
-    lucroNaoRealizadoPercent: '+0.84%',
-    poolShare: '3.12%',
-    capacityRemaining: 40,
+    capitalTrading: '—',
+    capitalTradingUsd: '—',
+    lucroRealizado: '—',
+    lucroRealizadoPercent: '0.00%',
+    lucroNaoRealizado: '—',
+    lucroNaoRealizadoPercent: '0.00%',
+    poolShare: '0.00%',
+    capacityRemaining: 0,
   },
 ];
 
-function isECoinEcosystemBot(bot: RunningBotItem | null): boolean {
+function isECoinEcosystemBot(bot: Pick<RunningBotItem, 'pair'> | null): boolean {
   if (!bot) return false;
   const label = bot.pair.toLowerCase();
-  return label.includes('e-coin') || label.includes('ecoin') || label.includes('buyback');
+  return label.includes('e-coin') || label.includes('ecoin');
 }
 
-function isEDollarBotItem(bot: RunningBotItem): boolean {
+function isEDollarBotItem(bot: Pick<RunningBotItem, 'pair'>): boolean {
   const label = bot.pair.toLowerCase();
   return label.includes('edollar') || label.includes('e-usd');
 }
 
 export default function RunningBotPage() {
+  const { address } = useAccount();
   const [activeTab, setActiveTab] = useState<'LIVE' | 'STOPPED'>('LIVE');
+
+  // =========================================================================
+  // 1. STATUS REAL DO GÁS — ECOSSISTEMA ECOIN (E-Coin Bot)
+  // =========================================================================
+  const miningECoin = useMiningStakingeCoin();
+  const { data: ecoinReads } = useReadContracts({
+    contracts: address
+      ? [
+          {
+            abi: eCoinMiningStakingAbi,
+            address: CONTRACTS.eCoin_Mining_Staking_eCoin,
+            chainId: 56,
+            functionName: 'preview',
+            args: [address],
+          },
+          {
+            abi: eCoinMiningStakingAbi,
+            address: CONTRACTS.eCoin_Mining_Staking_eCoin,
+            chainId: 56,
+            functionName: 'users',
+            args: [address],
+          },
+          {
+            abi: eCoinMiningStakingAbi,
+            address: CONTRACTS.eCoin_Mining_Staking_eCoin,
+            chainId: 56,
+            functionName: 'isMiningActive',
+            args: [address],
+          },
+        ]
+      : [],
+    query: {
+      enabled: Boolean(address),
+      refetchInterval: 10000,
+    },
+  });
+
+  const ecoinPreview =
+    address && ecoinReads?.[0]?.status === 'success'
+      ? (ecoinReads[0].result as readonly [bigint, bigint, bigint, bigint, boolean])
+      : undefined;
+
+  const ecoinRemaining = ecoinPreview
+    ? Number(formatUnits(ecoinPreview[1] ?? 0n, 18))
+    : Number(miningECoin.previewData?.remainingCapacity ?? 0);
+
+  const ecoinUserTuple =
+    address && ecoinReads?.[1]?.status === 'success'
+      ? (ecoinReads[1].result as readonly [bigint, bigint, bigint])
+      : undefined;
+
+  const ecoinStaked = ecoinUserTuple
+    ? Number(formatUnits(ecoinUserTuple[0] ?? 0n, 18))
+    : Number(miningECoin.userStake ?? 0);
+
+  const ecoinStakeActive = ecoinStaked > 0 || Boolean(miningECoin.isMiningActive);
+
+  const ecoinWillMine =
+    ecoinPreview !== undefined
+      ? Boolean(ecoinPreview[4])
+      : ecoinReads?.[2]?.status === 'success'
+      ? Boolean(ecoinReads[2].result)
+      : ecoinRemaining > 0 && ecoinStakeActive;
+
+  const isECoinBotLive = ecoinRemaining > 0 && ecoinWillMine;
+
+  // =========================================================================
+  // 2. STATUS REAL DO GÁS — ECOSSISTEMA EDOLLAR / USDT (USDT Bot & eDollar Bot)
+  // =========================================================================
+  const miningEDollar = useMiningStakingeDollar();
+  const gasEDollar = useEcGas(address);
+
+  const edollarPreview = gasEDollar.preview;
+  const edollarRemaining =
+    edollarPreview && edollarPreview[2] !== undefined
+      ? Number(formatUnits(edollarPreview[2], 18))
+      : Number(miningEDollar.remainingCapacity || 0);
+
+  const edollarStakeActive =
+    Number(miningEDollar.userStake || 0) > 0 || Boolean(miningEDollar.stakeActive);
+
+  const isEDollarBotLive = edollarRemaining > 0 && edollarStakeActive;
+
+  // =========================================================================
+  // 3. CLASSIFICAÇÃO DINÂMICA DOS BOTS (LIVE vs STOPPED)
+  // =========================================================================
+  const botsWithLiveStatus: RunningBotItem[] = useMemo(() => {
+    return BASE_BOTS.map((bot) => {
+      const isECoin = isECoinEcosystemBot(bot);
+      const isLive = isECoin ? isECoinBotLive : isEDollarBotLive;
+      const remaining = isECoin ? ecoinRemaining : edollarRemaining;
+
+      return {
+        ...bot,
+        status: isLive ? 'LIVE' : 'STOPPED',
+        capacityRemaining: remaining,
+      };
+    });
+  }, [isECoinBotLive, isEDollarBotLive, ecoinRemaining, edollarRemaining]);
+
+  const filteredBots = useMemo(
+    () => botsWithLiveStatus.filter((b) => b.status === activeTab),
+    [botsWithLiveStatus, activeTab]
+  );
+
+  const liveCount = useMemo(
+    () => botsWithLiveStatus.filter((b) => b.status === 'LIVE').length,
+    [botsWithLiveStatus]
+  );
+  const stoppedCount = useMemo(
+    () => botsWithLiveStatus.filter((b) => b.status === 'STOPPED').length,
+    [botsWithLiveStatus]
+  );
 
   // Modais de Gestão
   const [selectedBot, setSelectedBot] = useState<RunningBotItem | null>(null);
@@ -143,29 +251,45 @@ export default function RunningBotPage() {
               : 'text-gray-400 hover:text-white'
           }`}
         >
-          Robôs Em Execução ({initialBots.filter((b) => b.status === 'LIVE').length})
+          Robôs Em Execução ({liveCount})
         </button>
         <button
           onClick={() => setActiveTab('STOPPED')}
           className={`text-xs font-bold px-3 py-1.5 rounded-lg transition cursor-pointer ${
             activeTab === 'STOPPED'
-              ? 'bg-gray-800 text-[#D4AF37] border border-gray-700'
+              ? 'bg-red-500/15 text-red-400 border border-red-500/30'
               : 'text-gray-400 hover:text-white'
           }`}
         >
-          Parados / Finalizados (0)
+          Parados / Finalizados ({stoppedCount})
         </button>
       </div>
 
-      {/* Lista de Cartões dos Bots */}
-      <div className="space-y-4">
-        {initialBots
-          .filter((b) => b.status === activeTab)
-          .map((bot) => {
+      {/* Estado Vazio */}
+      {filteredBots.length === 0 ? (
+        <div className="bg-[#12181F] border border-gray-800 rounded-2xl p-8 text-center">
+          <p className="text-sm font-bold text-gray-300 mb-1">
+            {activeTab === 'LIVE'
+              ? 'Nenhum robô em execução no momento.'
+              : 'Nenhum robô parado ou pausado.'}
+          </p>
+          <p className="text-xs text-gray-500">
+            {activeTab === 'LIVE'
+              ? 'Os robôs sem Bot Gas (ecGas) ou pausados são movidos automaticamente para "Parados / Finalizados".'
+              : 'Todos os seus robôs estão com Bot Gas (ecGas) ativo.'}
+          </p>
+        </div>
+      ) : (
+        /* Lista de Cartões dos Bots */
+        <div className="space-y-4">
+          {filteredBots.map((bot) => {
             const isECoinBot = isECoinEcosystemBot(bot);
             const isEDollarBot = isEDollarBotItem(bot);
+            const isLive = bot.status === 'LIVE';
 
-            const cardBorderClass = isECoinBot
+            const cardBorderClass = !isLive
+              ? 'border-red-500/25 hover:border-red-500/40'
+              : isECoinBot
               ? 'border-[#D4AF37]/25 hover:border-[#D4AF37]/50'
               : isEDollarBot
               ? 'border-blue-500/25 hover:border-blue-500/50'
@@ -204,13 +328,20 @@ export default function RunningBotPage() {
                     </span>
                   </div>
 
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    {bot.status}
-                  </span>
+                  {isLive ? (
+                    <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      LIVE
+                    </span>
+                  ) : (
+                    <span className="text-[10px] bg-red-500/20 text-red-400 font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 border border-red-500/30">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                      PAUSED / NO GAS
+                    </span>
+                  )}
                 </div>
 
-                {/* Grid Modular Isolado por Ecossistema */}
+                {/* Grid Modular Isolado por Ecossistema (100% On-Chain) */}
                 {isECoinBot ? (
                   <ECoinBotCapitalProfitGrid
                     bot={bot}
@@ -247,9 +378,10 @@ export default function RunningBotPage() {
               </div>
             );
           })}
-      </div>
+        </div>
+      )}
 
-      {/* Modais Dedicados ao Ecossistema eCoin / BuyBack */}
+      {/* Modais Dedicados ao Ecossistema eCoin */}
       {isSelectedECoin ? (
         <>
           <ECoinAddMarginModal

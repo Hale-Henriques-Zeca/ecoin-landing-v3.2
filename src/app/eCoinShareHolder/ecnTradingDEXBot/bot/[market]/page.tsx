@@ -17,10 +17,9 @@ export default function MarketConfigPage({ params }: MarketPageProps) {
   const market = resolvedParams?.market ?? 'usdt';
   const normalized = market.toLowerCase();
 
-  // Roteia eCoin e BuyBack para o motor Crypto (eCoin) e eDollar/USDT para Stable
+  // Roteia eCoin para o motor Crypto (eCoin) e eDollar/USDT para Stable
   const isCryptoMarket =
     normalized.startsWith('ecoin') ||
-    normalized.startsWith('buyback') ||
     normalized.startsWith('crypto');
 
   if (isCryptoMarket) {

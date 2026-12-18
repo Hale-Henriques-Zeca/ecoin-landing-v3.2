@@ -7,6 +7,7 @@ import { RunningBotItem } from '../../../../types/ecnTrading';
 import { CONTRACTS } from '@/lib/contracts/contracts';
 import { eCoinMiningStakingAbi } from '@/lib/abis/eCoinMining/eCoinMiningStakingAbi';
 import { useMiningStakingeCoin } from '@/hooks/eCoinMining/useMiningStakingeCoin';
+import { useEpayLiveRates } from '@/hooks/ePayAgentSystem/useEpayLiveRates';
 
 interface MarginGridLeftSideProps {
   bot: RunningBotItem;
@@ -21,6 +22,7 @@ export default function MarginGridLeftSide({
 }: MarginGridLeftSideProps) {
   const { address } = useAccount();
   const mining = useMiningStakingeCoin();
+  const { ecoinPriceUsd } = useEpayLiveRates('USD');
 
   const { data: userInfo } = useReadContract({
     abi: eCoinMiningStakingAbi,
@@ -36,9 +38,10 @@ export default function MarginGridLeftSide({
     ? Number(formatUnits(rawUser[0] ?? 0n, 18))
     : Number(mining.userStake ?? 0);
 
+  const stakedUsd = staked * (ecoinPriceUsd || 0);
+
   return (
     <div className="p-3 bg-[#0B0E14] flex flex-col justify-between h-full">
-      {/* Capital de Trading em eCoin */}
       <div>
         <span className="text-[10px] text-gray-400 block font-mono uppercase tracking-wider">
           Bot Trading Margin (BTM)
@@ -47,11 +50,10 @@ export default function MarginGridLeftSide({
           {staked.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} eCoin
         </span>
         <span className="text-[10px] text-[#D4AF37]/80 font-semibold block mb-3 font-mono">
-          {bot.capitalTradingUsd}
+          ≈ ${stakedUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USD
         </span>
       </div>
 
-      {/* Botões de Ação de Margem (+ Add / - Remove) */}
       <div className="flex items-center gap-2 pt-2 border-t border-gray-800/60">
         <button
           type="button"
