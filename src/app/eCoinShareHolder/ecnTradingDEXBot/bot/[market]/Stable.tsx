@@ -15,6 +15,8 @@ import TxButton from '@/components/TxButton';
 import PPPInfoModal from '../../components/eDollar/PPPInfoModal';
 import CSInfoModal from '../../components/eDollar/CSInfoModal';
 
+const TOKEN_DECIMALS = 18;
+
 const ERC20_BALANCE_ABI = [
   {
     name: 'balanceOf',
@@ -26,18 +28,133 @@ const ERC20_BALANCE_ABI = [
 ] as const;
 
 const BSC_USDT_FALLBACK = '0x55d398326f99059fF775485246999027B3197955' as const;
+const BSC_ECOIN_FALLBACK = '0xDf69235019cc416dd5Be75dfc0eDc922aB4b5964' as const;
+const PERCENT_PRESETS = [25, 50, 75, 100] as const;
+
+function sanitizeDecimalInput(raw: string, maxDecimals = TOKEN_DECIMALS): string {
+  let cleaned = raw.replace(/\s+/g, '');
+
+  if (cleaned.includes(',') && cleaned.includes('.')) {
+    const lastComma = cleaned.lastIndexOf(',');
+    const lastDot = cleaned.lastIndexOf('.');
+    if (lastDot > lastComma) {
+      cleaned = cleaned.replace(/,/g, '');
+    } else {
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    }
+  } else {
+    cleaned = cleaned.replace(/,/g, '.');
+  }
+
+  cleaned = cleaned.replace(/[^0-9.]/g, '');
+  if (!cleaned) return '';
+
+  if (cleaned.startsWith('.')) {
+    cleaned = `0${cleaned}`;
+  }
+
+  const parts = cleaned.split('.');
+  const integerPart = parts[0].replace(/^0+(?=\d)/, '');
+
+  if (parts.length === 1) {
+    return integerPart;
+  }
+
+  const decimalPart = parts.slice(1).join('').slice(0, maxDecimals);
+  return `${integerPart || '0'}.${decimalPart}`;
+}
+
+function getNormalizedNumericAmount(value: string): string {
+  if (!value) return '';
+  const sanitized = sanitizeDecimalInput(value, TOKEN_DECIMALS);
+  if (!sanitized || sanitized === '.' || sanitized === '0.') return '';
+  return sanitized.endsWith('.') ? sanitized.slice(0, -1) : sanitized;
+}
+
+function safeParseUnits(value: string, decimals = TOKEN_DECIMALS): bigint | null {
+  const normalized = getNormalizedNumericAmount(value);
+  if (!normalized) return null;
+  try {
+    return parseUnits(normalized, decimals);
+  } catch {
+    return null;
+  }
+}
+
+function formatExactUnits(balanceWei: bigint, decimals = TOKEN_DECIMALS): string {
+  const formatted = formatUnits(balanceWei, decimals);
+  return formatted.includes('.') ? formatted.replace(/\.?0+$/, '') : formatted;
+}
+
+function calculatePercentageAmount(
+  balanceWei: bigint,
+  decimals: number,
+  percent: number
+): string {
+  if (balanceWei <= 0n) return '0';
+  const rawWei =
+    percent === 100 ? balanceWei : (balanceWei * BigInt(percent)) / 100n;
+  const formatted = formatExactUnits(rawWei, decimals);
+  if (percent === 100) {
+    return formatted;
+  }
+  const [intPart, decPart = ''] = formatted.split('.');
+  const trimmed6 = decPart.slice(0, 6).replace(/0+$/, '');
+  if (intPart === '0' && !trimmed6 && decPart) {
+    return formatted;
+  }
+  return trimmed6 ? `${intPart}.${trimmed6}` : intPart;
+}
+
+function formatTruncatedBalance(
+  balanceWei: bigint,
+  decimals = TOKEN_DECIMALS,
+  maxDisplayDecimals = 4
+): string {
+  const formatted = formatUnits(balanceWei, decimals);
+  const [intPartRaw, decPartRaw = ''] = formatted.split('.');
+  const intPart = intPartRaw.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const decPart = decPartRaw.slice(0, maxDisplayDecimals).replace(/0+$/, '');
+  return decPart ? `${intPart}.${decPart}` : intPart;
+}
+
+function truncateNumberForInput(value: number, maxDecimals = 6): string {
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  const factor = 10 ** maxDecimals;
+  const truncated = Math.floor(value * factor) / factor;
+  return String(truncated);
+}
+
+function formatFallbackDisplay(value: number, maxDisplayDecimals = 4): string {
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  const factor = 10 ** maxDisplayDecimals;
+  const truncated = Math.floor(value * factor) / factor;
+  return truncated.toLocaleString('en-US', {
+    maximumFractionDigits: maxDisplayDecimals,
+  });
+}
 
 function useSafeNumberInput(initial = '') {
   const [value, setValue] = useState(initial);
+
   const onChange = (input: string) => {
-    const raw = input.replace(',', '.').replace(/[^\d.]/g, '');
-    if (/^\d*\.?\d*$/.test(raw)) {
-      setValue(raw);
+    setValue(sanitizeDecimalInput(input, TOKEN_DECIMALS));
+  };
+
+  const onBlur = () => {
+    const normalized = getNormalizedNumericAmount(value);
+    if (value && normalized !== value) {
+      setValue(normalized);
     }
   };
-  const normalizedValue = value.replace(',', '.').trim() || '0';
-  const isValid = value !== '' && !isNaN(Number(normalizedValue)) && Number(normalizedValue) > 0;
-  return { value, normalizedValue, setValue, onChange, isValid };
+
+  const normalizedValue = getNormalizedNumericAmount(value);
+  const isValid =
+    normalizedValue !== '' &&
+    !Number.isNaN(Number(normalizedValue)) &&
+    Number(normalizedValue) > 0;
+
+  return { value, normalizedValue, setValue, onChange, onBlur, isValid };
 }
 
 interface StableProps {
@@ -62,6 +179,8 @@ export default function Stable({ market }: StableProps) {
     'idle' | 'wallet' | 'confirming' | 'success' | 'error'
   >('idle');
   const [justStaked, setJustStaked] = useState(false);
+  const [selectedStakePercent, setSelectedStakePercent] = useState<number | null>(null);
+  const [selectedCsPercent, setSelectedCsPercent] = useState<number | null>(null);
   const stakeHandledRef = useRef(false);
   const gasHandledRef = useRef(false);
 
@@ -78,19 +197,35 @@ export default function Stable({ market }: StableProps) {
   const stakeInput = useSafeNumberInput('10000');
   const csInput = useSafeNumberInput('100');
 
-  // Endereços dos Tokens USDT e EUSD
+  // Endereços dos Tokens eCoin, USDT e EUSD
   const registry = CONTRACTS as Record<string, `0x${string}` | undefined>;
+  const ecoinAddress = registry.ECOIN ?? registry.eCoin ?? BSC_ECOIN_FALLBACK;
   const usdtAddress = registry.USDT ?? BSC_USDT_FALLBACK;
   const eusdAddress = registry.EUSD ?? registry.E_USD ?? registry.EDOLLAR;
 
-  // Leitura On-Chain do Saldo em Carteira (USDT e EUSD)
+  // Leitura On-Chain do Saldo em Carteira (eCoin, USDT e EUSD em bigint exato)
+  const { data: rawEcoinBalance, refetch: refetchEcoin } = useReadContract({
+    address: ecoinAddress,
+    abi: ERC20_BALANCE_ABI,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+    chainId: 56,
+    query: {
+      enabled: Boolean(address && ecoinAddress),
+      refetchInterval: 10_000,
+    },
+  });
+
   const { data: rawUsdtBalance, refetch: refetchUsdt } = useReadContract({
     address: usdtAddress,
     abi: ERC20_BALANCE_ABI,
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
     chainId: 56,
-    query: { enabled: Boolean(address && usdtAddress) },
+    query: {
+      enabled: Boolean(address && usdtAddress),
+      refetchInterval: 10_000,
+    },
   });
 
   const { data: rawEusdBalance, refetch: refetchEusd } = useReadContract({
@@ -99,7 +234,10 @@ export default function Stable({ market }: StableProps) {
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
     chainId: 56,
-    query: { enabled: Boolean(address && eusdAddress) },
+    query: {
+      enabled: Boolean(address && eusdAddress),
+      refetchInterval: 10_000,
+    },
   });
 
   // Leitura On-Chain do Contrato eDollarEcGasSale
@@ -136,6 +274,7 @@ export default function Stable({ market }: StableProps) {
       stakeHandledRef.current = true;
       setJustStaked(true);
       setStakeTxStatus('success');
+      refetchEcoin();
       (mining as { refetch?: () => void }).refetch?.();
 
       const timer = setTimeout(() => {
@@ -143,7 +282,8 @@ export default function Stable({ market }: StableProps) {
       }, 900);
       return () => clearTimeout(timer);
     }
-  }, [mining]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mining.stakeConfirmed, refetchEcoin]);
 
   // Sincronização exclusiva do ecGas (Seção 2) com reset imediato
   useEffect(() => {
@@ -169,35 +309,115 @@ export default function Stable({ market }: StableProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gas.gasConfirmed]);
 
-  // Cálculos de Staking (PM — Seção 1)
-  const walletBal = Number(mining.walletBalance ?? 0);
-  const setStakePercentage = (pct: number) => {
-    const val = (walletBal * pct) / 100;
-    stakeInput.setValue(val > 0 ? Number(val.toFixed(6)).toString() : '0');
+  // Saldos exatos em BigInt (Seção 1 — eCoin)
+  const hasOnChainEcoin = Boolean(address && rawEcoinBalance !== undefined);
+  const ecoinBalanceWei = rawEcoinBalance ?? 0n;
+  const fallbackWalletBal = Number(mining.walletBalance ?? 0);
+  const displayEcoinWalletBal = hasOnChainEcoin
+    ? formatTruncatedBalance(ecoinBalanceWei, TOKEN_DECIMALS, 4)
+    : formatFallbackDisplay(fallbackWalletBal, 4);
+
+  const handleStakeInputChange = (raw: string) => {
+    setSelectedStakePercent(null);
+    stakeInput.onChange(raw);
   };
 
-  // Cálculos de Saldo e Percentagem do Bot Gas (CS — Seção 2)
-  const usdtWalletBal = rawUsdtBalance ? Number(formatUnits(rawUsdtBalance, 18)) : 0;
-  const eusdWalletBal = rawEusdBalance ? Number(formatUnits(rawEusdBalance, 18)) : 0;
-  const activeCsWalletBal = csToken === 'USDT' ? usdtWalletBal : eusdWalletBal;
+  const setStakePercentage = (pct: number) => {
+    setSelectedStakePercent(pct);
+    if (hasOnChainEcoin) {
+      stakeInput.setValue(calculatePercentageAmount(ecoinBalanceWei, TOKEN_DECIMALS, pct));
+      return;
+    }
+    const val = (fallbackWalletBal * pct) / 100;
+    stakeInput.setValue(truncateNumberForInput(val, 6));
+  };
+
+  const stakeAmountWei =
+    selectedStakePercent === 100 && hasOnChainEcoin
+      ? ecoinBalanceWei
+      : safeParseUnits(stakeInput.normalizedValue, TOKEN_DECIMALS);
+
+  const isStakeAmountValid = stakeAmountWei !== null && stakeAmountWei > 0n;
+  const isStakeInsufficient = Boolean(
+    hasOnChainEcoin && stakeAmountWei !== null && stakeAmountWei > ecoinBalanceWei
+  );
+
+  // Saldos exatos em BigInt (Seção 2 — USDT / EUSD)
+  const hasOnChainCsBalance = Boolean(
+    address && (csToken === 'USDT' ? rawUsdtBalance !== undefined : rawEusdBalance !== undefined)
+  );
+  const activeCsBalanceWei =
+    (csToken === 'USDT' ? rawUsdtBalance : rawEusdBalance) ?? 0n;
+  const displayActiveCsWalletBal = formatTruncatedBalance(
+    activeCsBalanceWei,
+    TOKEN_DECIMALS,
+    4
+  );
+
+  const handleSelectCsToken = (token: 'USDT' | 'EUSD') => {
+    setCsToken(token);
+    setSelectedCsPercent(null);
+  };
+
+  const handleCsInputChange = (raw: string) => {
+    setSelectedCsPercent(null);
+    csInput.onChange(raw);
+  };
 
   const setCsPercentage = (pct: number) => {
     if (!isCanActivate) return;
-    const val = (activeCsWalletBal * pct) / 100;
-    csInput.setValue(val > 0 ? Number(val.toFixed(6)).toString() : '0');
+    setSelectedCsPercent(pct);
+    csInput.setValue(calculatePercentageAmount(activeCsBalanceWei, TOKEN_DECIMALS, pct));
   };
 
+  const csAmountWei =
+    selectedCsPercent === 100 && hasOnChainCsBalance
+      ? activeCsBalanceWei
+      : safeParseUnits(csInput.normalizedValue, TOKEN_DECIMALS);
+
+  const isCsAmountValid = csAmountWei !== null && csAmountWei > 0n;
+  const isCsInsufficient = Boolean(
+    hasOnChainCsBalance && csAmountWei !== null && csAmountWei > activeCsBalanceWei
+  );
+
   const handleRetainStake = async () => {
-    if (!stakeInput.isValid) {
+    const normalized = getNormalizedNumericAmount(stakeInput.value);
+    if (!normalized) {
       alert('Insira um valor de retenção válido.');
       return;
     }
+
+    const amountWei =
+      selectedStakePercent === 100 && hasOnChainEcoin
+        ? ecoinBalanceWei
+        : safeParseUnits(normalized, TOKEN_DECIMALS);
+
+    if (amountWei === null || amountWei <= 0n) {
+      alert('Insira um valor de retenção válido.');
+      return;
+    }
+
+    if (hasOnChainEcoin && amountWei > ecoinBalanceWei) {
+      alert('Saldo insuficiente de eCoin na carteira.');
+      return;
+    }
+
+    const exactStakeValue =
+      selectedStakePercent === 100 && hasOnChainEcoin
+        ? formatExactUnits(ecoinBalanceWei, TOKEN_DECIMALS)
+        : normalized;
+
+    if (selectedStakePercent !== 100 && normalized !== stakeInput.value) {
+      stakeInput.setValue(normalized);
+    }
+
     try {
       stakeHandledRef.current = false;
       setStakeTxStatus('wallet');
-      await mining.stake(stakeInput.normalizedValue);
+      await mining.stake(exactStakeValue);
       setJustStaked(true);
       setStakeTxStatus('success');
+      refetchEcoin();
       setTimeout(() => setStakeTxStatus('idle'), 900);
     } catch (err) {
       console.error('Erro na retenção de eCoin (Pool Stable):', err);
@@ -209,18 +429,38 @@ export default function Stable({ market }: StableProps) {
   // Aquisição de CS (USDT ou eDollar) e Ativação do Bot
   const handleAcquireCSAndActivate = async () => {
     if (!isStakeActive) {
-      alert('Retenção de Ações inativa. Realize a alocação de eCoin (PM) primeiro.');
+      alert('Retenção de Ações inativa. Realize a alocação de eCoin (BTM) primeiro.');
       return;
     }
-    if (!csInput.isValid) {
-      alert('Insira um valor válido de CS.');
+
+    const normalized = getNormalizedNumericAmount(csInput.value);
+    if (!normalized) {
+      alert('Insira um valor válido de ecGas.');
       return;
+    }
+
+    const parsed =
+      selectedCsPercent === 100 && hasOnChainCsBalance
+        ? activeCsBalanceWei
+        : safeParseUnits(normalized, TOKEN_DECIMALS);
+
+    if (parsed === null || parsed <= 0n) {
+      alert('Insira um valor válido de ecGas.');
+      return;
+    }
+
+    if (hasOnChainCsBalance && parsed > activeCsBalanceWei) {
+      alert(`Saldo insuficiente de ${csToken} na carteira.`);
+      return;
+    }
+
+    if (selectedCsPercent !== 100 && normalized !== csInput.value) {
+      csInput.setValue(normalized);
     }
 
     try {
       gasHandledRef.current = false;
       txState.setState('wallet');
-      const parsed = parseUnits(csInput.normalizedValue, 18);
 
       if (csToken === 'USDT') {
         await gas.buyGasUSDT(parsed);
@@ -237,9 +477,10 @@ export default function Stable({ market }: StableProps) {
     }
   };
 
-  const csVal = Number(csInput.normalizedValue);
-  const maxCapacity = (csVal * 1.3).toFixed(10);
-  const profitCap = (csVal * 0.3).toFixed(10);
+  const csCalcWei = csAmountWei ?? 0n;
+  const maxCapacity = formatTruncatedBalance((csCalcWei * 13n) / 10n, TOKEN_DECIMALS, 10);
+  const profitCap = formatTruncatedBalance((csCalcWei * 3n) / 10n, TOKEN_DECIMALS, 10);
+  const csDisplayVal = formatTruncatedBalance(csCalcWei, TOKEN_DECIMALS, 10);
 
   return (
     <div className="min-h-screen bg-[#0B0E14] text-white pb-24 px-4 pt-4">
@@ -256,7 +497,10 @@ export default function Stable({ market }: StableProps) {
             Stablecoin DEX Arbitrage
           </span>
           <h1 className="text-lg font-bold text-white uppercase tracking-wide">
-            {market ? market.replace('-', ' / ').toUpperCase() : 'STABLE'} Bot
+            <span translate="no" data-no-translate="true" className="notranslate">
+              {market ? market.replace('-', ' / ').toUpperCase() : 'STABLE'}
+            </span>{' '}
+            Bot
           </h1>
         </div>
 
@@ -277,7 +521,12 @@ export default function Stable({ market }: StableProps) {
       <div className="bg-[#12181F] border border-emerald-500/20 rounded-2xl p-4 mb-5 shadow-lg">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold text-white">1. Alocar Bot Trading Margin (BTM)</span>
+            <span className="text-sm font-bold text-white">
+              1. Alocar Bot Trading Margin{' '}
+              <span translate="no" data-no-translate="true" className="notranslate">
+                (BTM)
+              </span>
+            </span>
             <button
               onClick={() => setShowPPPInfo(true)}
               className="text-emerald-400 hover:text-emerald-300 cursor-pointer"
@@ -288,42 +537,96 @@ export default function Stable({ market }: StableProps) {
         </div>
 
         <div className="flex justify-between items-center text-[11px] text-gray-400 mb-1">
-          <span>eCoin Disponível em Carteira:</span>
-          <span className="text-emerald-400 font-bold">
-            {Number(mining.walletBalance || 0).toLocaleString()} eCoin
+          <span>
+            <span translate="no" data-no-translate="true" className="notranslate">
+              eCoin
+            </span>{' '}
+            Disponível em Carteira:
+          </span>
+          <span
+            translate="no"
+            data-no-translate="true"
+            className="notranslate text-emerald-400 font-bold font-mono"
+          >
+            {displayEcoinWalletBal} eCoin
           </span>
         </div>
 
-        <div className="relative mb-3">
+        <div
+          translate="no"
+          data-no-translate="true"
+          className="notranslate relative mb-2"
+        >
           <input
             inputMode="decimal"
             type="text"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            translate="no"
+            data-no-translate="true"
             value={stakeInput.value}
-            onChange={(e) => stakeInput.onChange(e.target.value)}
+            onChange={(e) => handleStakeInputChange(e.target.value)}
+            onBlur={stakeInput.onBlur}
             placeholder="0.00"
-            className="w-full bg-[#0B0E14] border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-emerald-400 focus:outline-none focus:border-emerald-500"
+            className={`notranslate w-full bg-[#0B0E14] border rounded-xl pl-3 pr-16 py-2.5 text-sm font-mono font-bold text-emerald-400 focus:outline-none ${
+              isStakeInsufficient
+                ? 'border-red-500/70 focus:border-red-500'
+                : 'border-gray-700 focus:border-emerald-500'
+            }`}
           />
-          <span className="absolute right-3 top-3 text-xs font-bold text-gray-400">eCoin</span>
+          <span
+            translate="no"
+            data-no-translate="true"
+            className="notranslate absolute right-3 top-3 text-xs font-bold text-gray-400"
+          >
+            eCoin
+          </span>
         </div>
 
-        <div className="flex justify-between gap-2 mb-4">
-          {[25, 50, 75, 100].map((pct) => (
-            <button
-              key={pct}
-              type="button"
-              onClick={() => setStakePercentage(pct)}
-              className="flex-1 py-1.5 bg-gray-800 text-xs text-gray-300 rounded-lg hover:bg-emerald-500/20 hover:text-emerald-400 transition cursor-pointer"
-            >
-              {pct}%
-            </button>
-          ))}
+        {isStakeInsufficient && (
+          <p className="text-[11px] text-red-400 mb-2">
+            Saldo insuficiente de{' '}
+            <span translate="no" data-no-translate="true" className="notranslate">
+              eCoin
+            </span>{' '}
+            na carteira.
+          </p>
+        )}
+
+        <div
+          translate="no"
+          data-no-translate="true"
+          className="notranslate flex justify-between gap-2 mb-4"
+        >
+          {PERCENT_PRESETS.map((pct) => {
+            const isSelected = selectedStakePercent === pct;
+            return (
+              <button
+                key={pct}
+                type="button"
+                onClick={() => setStakePercentage(pct)}
+                className={`flex-1 py-1.5 text-xs font-mono rounded-lg transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-emerald-500 text-black font-bold'
+                    : 'bg-gray-800 text-gray-300 hover:bg-emerald-500/20 hover:text-emerald-400'
+                }`}
+              >
+                {pct}%
+              </button>
+            );
+          })}
         </div>
 
         <div className="bg-[#0B0E14] p-3 rounded-xl flex justify-between items-center text-xs mb-3">
           <div>
             <span className="text-gray-400 block">Sua Retenção Ativa (Pool Stable)</span>
-            <span className="text-emerald-400 font-bold text-sm">
-              {Number(mining.userStake || 0).toLocaleString()} eCoin
+            <span
+              translate="no"
+              data-no-translate="true"
+              className="notranslate text-emerald-400 font-bold font-mono text-sm"
+            >
+              {formatFallbackDisplay(Number(mining.userStake || 0), 4)} eCoin
             </span>
           </div>
           <div className="text-right">
@@ -336,8 +639,13 @@ export default function Stable({ market }: StableProps) {
 
         <button
           onClick={handleRetainStake}
-          disabled={stakeTxStatus === 'wallet' || stakeTxStatus === 'confirming'}
-          className="w-full py-2.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50"
+          disabled={
+            stakeTxStatus === 'wallet' ||
+            stakeTxStatus === 'confirming' ||
+            !isStakeAmountValid ||
+            isStakeInsufficient
+          }
+          className="w-full py-2.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold rounded-xl text-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {stakeTxStatus === 'wallet'
             ? 'Assinando na Carteira...'
@@ -353,7 +661,12 @@ export default function Stable({ market }: StableProps) {
       <div className="bg-[#12181F] border border-emerald-500/20 rounded-2xl p-4 mb-6 shadow-lg">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold text-white">2. Buy Bot Gas (ecGas)</span>
+            <span className="text-sm font-bold text-white">
+              2. Buy Bot Gas{' '}
+              <span translate="no" data-no-translate="true" className="notranslate">
+                (ecGas)
+              </span>
+            </span>
             <button
               onClick={() => setShowCSInfo(true)}
               className="text-emerald-400 hover:text-emerald-300 cursor-pointer"
@@ -366,15 +679,29 @@ export default function Stable({ market }: StableProps) {
         {!isStakeActive && (
           <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2 text-amber-400 text-xs">
             <Lock size={16} className="shrink-0" />
-            <span>Efetue o stake de eCoin na Seção 1 para habilitar a emissão do Bot Gas (ecGas).</span>
+            <span>
+              Efetue o stake de{' '}
+              <span translate="no" data-no-translate="true" className="notranslate">
+                eCoin
+              </span>{' '}
+              na Seção 1 para habilitar a emissão do Bot Gas{' '}
+              <span translate="no" data-no-translate="true" className="notranslate">
+                (ecGas)
+              </span>
+              .
+            </span>
           </div>
         )}
 
         {/* SELEÇÃO USDT / EUSD */}
-        <div className="flex gap-2 mb-3">
+        <div
+          translate="no"
+          data-no-translate="true"
+          className="notranslate flex gap-2 mb-3"
+        >
           <button
             type="button"
-            onClick={() => setCsToken('USDT')}
+            onClick={() => handleSelectCsToken('USDT')}
             className={`flex-1 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
               csToken === 'USDT'
                 ? 'bg-emerald-500/20 border border-emerald-500 text-emerald-400'
@@ -385,7 +712,7 @@ export default function Stable({ market }: StableProps) {
           </button>
           <button
             type="button"
-            onClick={() => setCsToken('EUSD')}
+            onClick={() => handleSelectCsToken('EUSD')}
             className={`flex-1 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
               csToken === 'EUSD'
                 ? 'bg-blue-500/20 border border-blue-500 text-blue-400'
@@ -397,54 +724,122 @@ export default function Stable({ market }: StableProps) {
         </div>
 
         <div className="flex justify-between items-center text-[11px] text-gray-400 mb-1">
-          <span>Valor do Bot Gas ({csToken})</span>
-          <span className="text-emerald-400 font-bold">
-            Disponível: {activeCsWalletBal.toLocaleString('en-US', { maximumFractionDigits: 4 })} {csToken}
+          <span>
+            Valor do Bot Gas{' '}
+            <span translate="no" data-no-translate="true" className="notranslate">
+              ({csToken})
+            </span>
+          </span>
+          <span>
+            Disponível:{' '}
+            <span
+              translate="no"
+              data-no-translate="true"
+              className="notranslate text-emerald-400 font-bold font-mono"
+            >
+              {displayActiveCsWalletBal} {csToken}
+            </span>
           </span>
         </div>
 
-        <div className="relative mb-3">
+        <div
+          translate="no"
+          data-no-translate="true"
+          className="notranslate relative mb-2"
+        >
           <input
             inputMode="decimal"
             type="text"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            translate="no"
+            data-no-translate="true"
             value={csInput.value}
-            onChange={(e) => csInput.onChange(e.target.value)}
+            onChange={(e) => handleCsInputChange(e.target.value)}
+            onBlur={csInput.onBlur}
             disabled={!isCanActivate}
             placeholder="0.00"
-            className="w-full bg-[#0B0E14] border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-emerald-400 focus:outline-none focus:border-emerald-500 disabled:opacity-40"
+            className={`notranslate w-full bg-[#0B0E14] border rounded-xl pl-3 pr-16 py-2.5 text-sm font-mono font-bold text-emerald-400 focus:outline-none disabled:opacity-40 ${
+              isCsInsufficient
+                ? 'border-red-500/70 focus:border-red-500'
+                : 'border-gray-700 focus:border-emerald-500'
+            }`}
           />
-          <span className="absolute right-3 top-3 text-xs font-bold text-gray-400">{csToken}</span>
+          <span
+            translate="no"
+            data-no-translate="true"
+            className="notranslate absolute right-3 top-3 text-xs font-bold text-gray-400"
+          >
+            {csToken}
+          </span>
         </div>
 
-        <div className="flex justify-between gap-2 mb-4">
-          {[25, 50, 75, 100].map((pct) => (
-            <button
-              key={pct}
-              type="button"
-              disabled={!isCanActivate}
-              onClick={() => setCsPercentage(pct)}
-              className="flex-1 py-1.5 bg-gray-800 text-xs text-gray-300 rounded-lg hover:bg-emerald-500/20 hover:text-emerald-400 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {pct}%
-            </button>
-          ))}
+        {isCsInsufficient && (
+          <p className="text-[11px] text-red-400 mb-2">
+            Saldo insuficiente de{' '}
+            <span translate="no" data-no-translate="true" className="notranslate">
+              {csToken}
+            </span>{' '}
+            na carteira.
+          </p>
+        )}
+
+        <div
+          translate="no"
+          data-no-translate="true"
+          className="notranslate flex justify-between gap-2 mb-4"
+        >
+          {PERCENT_PRESETS.map((pct) => {
+            const isSelected = selectedCsPercent === pct;
+            return (
+              <button
+                key={pct}
+                type="button"
+                disabled={!isCanActivate}
+                onClick={() => setCsPercentage(pct)}
+                className={`flex-1 py-1.5 text-xs font-mono rounded-lg transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  isSelected
+                    ? 'bg-emerald-500 text-black font-bold'
+                    : 'bg-gray-800 text-gray-300 hover:bg-emerald-500/20 hover:text-emerald-400'
+                }`}
+              >
+                {pct}%
+              </button>
+            );
+          })}
         </div>
 
         <div className="text-xs text-gray-400 space-y-1 mb-4 bg-[#0B0E14] p-3 rounded-xl border border-white/5">
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-2">
             <span>Capacidade Máxima de Retorno (130%):</span>
-            <span className="text-emerald-400 font-bold">
+            <span
+              translate="no"
+              data-no-translate="true"
+              className="notranslate text-emerald-400 font-bold font-mono shrink-0"
+            >
               {maxCapacity} {csToken}
             </span>
           </div>
           <p className="text-[10px] text-gray-500 mt-1">
-            {csVal} {csToken} de ecGas libera até +{profitCap} {csToken} de lucro realizado via bot.
+            <span translate="no" data-no-translate="true" className="notranslate font-mono">
+              {csDisplayVal} {csToken}
+            </span>{' '}
+            de{' '}
+            <span translate="no" data-no-translate="true" className="notranslate">
+              ecGas
+            </span>{' '}
+            libera até{' '}
+            <span translate="no" data-no-translate="true" className="notranslate font-mono">
+              +{profitCap} {csToken}
+            </span>{' '}
+            de lucro realizado via bot.
           </p>
         </div>
 
         <TxButton
           state={txState.state}
-          disabled={!isCanActivate}
+          disabled={!isCanActivate || !isCsAmountValid || isCsInsufficient}
           idleText={
             !isStakeActive
               ? 'Stake Prévio Necessário'
