@@ -51,7 +51,7 @@ export default function Metrics() {
             }`}
           >
             <DollarSign className="w-3.5 h-3.5" />
-            <span>Bot USDT/eDollar</span>
+            <span>Bot USDT | eDollar</span>
           </button>
         </div>
 

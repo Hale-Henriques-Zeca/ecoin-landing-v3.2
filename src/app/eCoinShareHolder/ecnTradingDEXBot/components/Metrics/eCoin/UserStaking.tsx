@@ -96,8 +96,8 @@ export default function UserStaking({
           Bot Trading Margin (BTM) Alocados em eCoin (Narive Trading Pool)
         </span>
 
-        <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 font-mono">
-          eCoin &amp; BuyBack
+        <span className="text-[10px] font-black  px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 font-mono">
+          E-Coin Bot
         </span>
       </div>
 
