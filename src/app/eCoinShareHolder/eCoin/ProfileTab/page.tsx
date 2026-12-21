@@ -14,7 +14,9 @@ import {
   ShieldCheck,
   Sparkles
 } from "lucide-react";
-import { useAccount } from "wagmi";
+import { useAccount, useReadContracts } from "wagmi";
+import { CONTRACTS } from "@/lib/contracts/contracts";
+import { eCoinMiningStakingAbi } from "@/lib/abis/eCoinMining/eCoinMiningStakingAbi";
 
 // Componentes
 import { TeamLeaderCTA } from "@/components/CTA/TeamLeaderCTA/TeamLeaderCTA";
@@ -36,15 +38,61 @@ export default function ProfileTabPage() {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("lideranca");
 
-  // 🛡️ Verificação de Owner/Admin
-  const MINING_OWNER = process.env.NEXT_PUBLIC_MINING_OWNER?.toLowerCase();
+  // 🛡️ Endereço do Owner/Admin lido diretamente de CONTRACTS (sem .env)
+  const contractsRecord = CONTRACTS as Record<string, string | undefined>;
+  const configOwnerAddress = (
+    contractsRecord.ECOIN_MINING_OWNER ??
+    contractsRecord.MINING_OWNER ??
+    contractsRecord.OWNER ??
+    contractsRecord.ADMIN ??
+    ""
+  ).toLowerCase();
+
+  const contractConfig = {
+    abi: eCoinMiningStakingAbi,
+    address: CONTRACTS.eCoin_Mining_Staking_eCoin,
+    chainId: 56,
+  } as const;
+
+  const baseContracts = [
+    {
+      ...contractConfig,
+      functionName: "owner",
+    },
+  ] as const;
+
+  const { data: contractReads } = useReadContracts({
+    contracts: [...baseContracts],
+    query: {
+      refetchInterval: 10000,
+    },
+  });
+
+  // Leitura On-Chain do Owner do Contrato de Mineração eCoin
+  const onChainOwner =
+    contractReads?.[0]?.status === "success"
+      ? String(contractReads[0].result).toLowerCase()
+      : "";
+
+  // Verificação de Owner via CONTRACTS ou OwnableUpgradeable.owner() on-chain
+  const resolvedOwner = configOwnerAddress || onChainOwner;
   const isOwner = Boolean(
-    isConnected && address && MINING_OWNER && address.toLowerCase() === MINING_OWNER
+    isConnected &&
+      address &&
+      resolvedOwner &&
+      address.toLowerCase() === resolvedOwner
   );
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Volta para "lideranca" caso a carteira desconecte ou deixe de ser Owner enquanto estiver na aba admin
+  useEffect(() => {
+    if (!isOwner && activeTab === "admin") {
+      setActiveTab("lideranca");
+    }
+  }, [isOwner, activeTab]);
 
   if (!mounted) return null;
 
@@ -218,7 +266,6 @@ export default function ProfileTabPage() {
                   exit={{ opacity: 0, y: -12 }}
                   transition={{ duration: 0.2, ease: "easeInOut" }}
                 >
-                  
                   <ReferralCodePanel />
                 </motion.div>
               )}
