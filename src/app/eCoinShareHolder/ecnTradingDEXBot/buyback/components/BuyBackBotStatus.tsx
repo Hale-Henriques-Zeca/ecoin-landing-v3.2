@@ -1,9 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Bot, Cpu, ShieldCheck, Zap } from 'lucide-react';
+import { Bot, Cpu, Zap } from 'lucide-react';
+import { useBuybackOnChain } from '@/hooks/buyback/useBuybackOnChain';
 
 export default function BuyBackBotStatus() {
+  const { flashBotActive, twapBotActive, twapMinutes } = useBuybackOnChain();
+
   return (
     <div className="bg-[#12181F] border border-gray-800 rounded-2xl p-4 shadow-lg">
       <div className="flex justify-between items-center mb-3">
@@ -11,7 +14,7 @@ export default function BuyBackBotStatus() {
           <Bot className="w-4 h-4 text-[#D4AF37]" />
           Status dos Motores Neurais
         </h3>
-        <span className="text-[10px] text-gray-400 font-mono">DEX: PancakeSwap inf. & Uniswap</span>
+        <span className="text-[10px] text-gray-400 font-mono">DEX: PancakeSwap V2 (BSC)</span>
       </div>
 
       <div className="space-y-2.5">
@@ -25,8 +28,14 @@ export default function BuyBackBotStatus() {
               <span className="text-[10px] text-gray-400">Gatilho: Dip &gt; 15-30%</span>
             </div>
           </div>
-          <span className="px-2 py-0.5 text-[10px] font-bold bg-[#00FF9C]/10 text-[#00FF9C] rounded-md border border-[#00FF9C]/30">
-            PRONTO
+          <span
+            className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${
+              flashBotActive
+                ? 'bg-[#00FF9C]/10 text-[#00FF9C] border-[#00FF9C]/30'
+                : 'bg-gray-800 text-gray-400 border-gray-700'
+            }`}
+          >
+            {flashBotActive ? 'PRONTO' : 'OFFLINE'}
           </span>
         </div>
 
@@ -37,12 +46,18 @@ export default function BuyBackBotStatus() {
             </div>
             <div>
               <span className="text-xs font-bold text-white block">Bot Programado TWAP</span>
-              <span className="text-[10px] text-gray-400">Execução a cada 15 min</span>
+              <span className="text-[10px] text-gray-400">Execução a cada {twapMinutes} min</span>
             </div>
           </div>
-          <span className="px-2 py-0.5 text-[10px] font-bold bg-[#D4AF37]/10 text-[#D4AF37] rounded-md border border-[#D4AF37]/30 flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] animate-ping" />
-            EXECUTANDO
+          <span
+            className={`px-2 py-0.5 text-[10px] font-bold rounded-md border flex items-center gap-1 ${
+              twapBotActive
+                ? 'bg-[#D4AF37]/10 text-[#D4AF37] border-[#D4AF37]/30'
+                : 'bg-gray-800 text-gray-400 border-gray-700'
+            }`}
+          >
+            {twapBotActive && <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] animate-ping" />}
+            {twapBotActive ? 'EXECUTANDO' : 'PAUSADO'}
           </span>
         </div>
       </div>
